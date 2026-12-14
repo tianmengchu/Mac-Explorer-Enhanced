@@ -46,6 +46,7 @@ extension BrowserController {
     items += [
       ExplorerMenuItem(title: NL("详细信息窗格"), icon: "panelRight", checked: paneMode == "details", radio: true, divider: true, action: { [weak self] in self?.togglePane("details") }),
       ExplorerMenuItem(title: NL("预览窗格"), icon: "panelRight", checked: paneMode == "preview", radio: true, action: { [weak self] in self?.togglePane("preview") }),
+      ExplorerMenuItem(title: NL("双栏分屏"), icon: "panelLeft", checked: dualPane || isSecondaryPane, shortcut: shortcutHint("dual-pane"), action: { [weak self] in self?.toggleDualPane() }),
       ExplorerMenuItem(title: NL("显示"), divider: true, children: [
       ExplorerMenuItem(title: NL("导航窗格"), icon: "panelLeft", checked: navigationPane, action: { [weak self] in guard let self else { return }; self.navigationPane.toggle(); self.defaults.set(self.navigationPane, forKey: "navigationPane"); self.view.needsLayout = true }),
       ExplorerMenuItem(title: NL("紧凑视图"), icon: "list", checked: compact, divider: true, action: { [weak self] in guard let self else { return }; self.compact.toggle(); self.defaults.set(self.compact, forKey: "compact"); self.updateMode(persist: false) }),
@@ -326,7 +327,7 @@ extension BrowserController {
   }
   func setAppearance(_ mode: String) { defaults.set(mode, forKey: "theme"); NSApp.appearance = mode == "system" ? nil : NSAppearance(named: mode == "dark" ? .darkAqua : .aqua); view.needsDisplay = true; table.reloadData(); collection.reloadData() }
   func handleKey(_ event: NSEvent) -> NSEvent? {
-    guard event.window === view.window else { return event }
+    guard shouldHandleKeyEvent(event) else { return event }
     if event.type == .scrollWheel {
       guard !automaticRefreshBlocked, !(view.window?.firstResponder is NSTextView) else { return event }
       if event.modifierFlags.contains(.control), mode == .icons, content.bounds.contains(content.convert(event.locationInWindow, from: nil)), event.scrollingDeltaY != 0 {
@@ -349,6 +350,7 @@ extension BrowserController {
     let editing = view.window?.firstResponder is NSTextView
     guard let action = ExplorerShortcuts.match(event, overrides: shortcutOverrides) else {
       if key == "F4" { addressBar.ShowAddressHistory(); return nil }
+      if key == "F6", dualPane || isSecondaryPane { switchDualPaneFocus(); return nil }
       if key == "Shift+F10", showKeyboardContext() { return nil }
       if !editing, ExplorerShortcuts.actions.contains(where: { shortcutOverrides[$0.id] != nil && $0.defaults.contains(key) }) { return nil }
       return event
@@ -396,6 +398,7 @@ extension BrowserController {
     case "tiles": setView(.tiles)
     case "content": setView(.content)
     case "preview": togglePane("preview")
+    case "dual-pane": toggleDualPane()
     case "details-pane": togglePane("details")
     case "hidden": toggleHidden()
     case "refresh": IconLoader.shared.clear(); reload()

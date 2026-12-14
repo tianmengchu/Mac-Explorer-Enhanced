@@ -30,6 +30,12 @@ struct BrowserTab {
 
 final class BrowserController: NSViewController, NSMenuItemValidation, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate, NSTextFieldDelegate, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
   weak var desktop: NativeDesktop?
+  var isSecondaryPane = false
+  var dualPane = false
+  var dualPaneRatio: CGFloat = 0.5
+  var secondaryBrowser: BrowserController?
+  var dualPaneDivider: DualPaneDividerView?
+  weak var parentBrowser: BrowserController?
   var versionControl: NativeVersionControl?
   var systemIntegration: NativeSystemIntegration?
   var vcsStatus: NativeVCSStatus?
@@ -456,30 +462,50 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
   func layoutChrome() {
     if desktop != nil { layoutDesktop(); return }
     let width = view.bounds.width, height = view.bounds.height
-    let sidebarWidth: CGFloat = navigationPane ? (width <= 900 ? 175 : width <= 1100 ? 185 : 208) : 0
-    let paneWidth: CGFloat = paneMode.isEmpty ? 0 : (width <= 900 ? 242 : 276)
+    let sidebarWidth: CGFloat = (!isSecondaryPane && navigationPane) ? (width <= 900 ? 175 : width <= 1100 ? 185 : 208) : 0
+    let paneWidth: CGFloat = (!isSecondaryPane && !paneMode.isEmpty) ? (width <= 900 ? 242 : 276) : 0
     let tabSize = ExplorerTabView.size
-    let tabTopInset: CGFloat = 8
+    let tabTopInset: CGFloat = isSecondaryPane ? 4 : 8
     tabsBar.frame = NSRect(x: 0, y: 0, width: width, height: tabTopInset + tabSize.height)
     navigationBar.frame = NSRect(x: 0, y: tabsBar.frame.maxY, width: width, height: 48)
-    commandBar.frame = NSRect(x: 0, y: navigationBar.frame.maxY, width: width, height: 48)
+    let commandHeight: CGFloat = isSecondaryPane ? 0 : 48
+    commandBar.frame = NSRect(x: 0, y: navigationBar.frame.maxY, width: width, height: commandHeight)
+    commandBar.isHidden = isSecondaryPane
     let bodyTop = commandBar.frame.maxY
     let footerHeight = max(25, ExplorerTypography.lineHeight + 7)
     footer.frame = NSRect(x: 0, y: height - footerHeight, width: width, height: footerHeight)
     let bodyHeight = max(0, height - bodyTop - footerHeight), errorHeight: CGFloat = lastError == nil && !searchActive ? 0 : 35
-    sidebar.frame = NSRect(x: 0, y: bodyTop, width: sidebarWidth, height: bodyHeight); sidebar.isHidden = !navigationPane
+    sidebar.frame = NSRect(x: 0, y: bodyTop, width: sidebarWidth, height: bodyHeight); sidebar.isHidden = isSecondaryPane || !navigationPane
     sidebarScroll.frame = NSRect(x: 0, y: 0, width: max(0, sidebarWidth - 1), height: bodyHeight)
     layoutSidebarRows()
-    content.frame = NSRect(x: sidebarWidth, y: bodyTop + errorHeight, width: max(0, width - sidebarWidth - paneWidth), height: bodyHeight - errorHeight)
-    errorBar.frame = NSRect(x: sidebarWidth, y: bodyTop, width: width - sidebarWidth - paneWidth, height: errorHeight); errorBar.isHidden = errorHeight == 0
+    let availableBodyWidth = max(0, width - sidebarWidth - paneWidth)
+    let primaryBodyWidth: CGFloat
+    if !isSecondaryPane, dualPane, let secondary = secondaryBrowser, let divider = dualPaneDivider, availableBodyWidth >= 520 {
+      let dividerWidth: CGFloat = 6
+      let leftW = max(260, min(availableBodyWidth - dividerWidth - 260, floor((availableBodyWidth - dividerWidth) * dualPaneRatio)))
+      let rightW = max(260, availableBodyWidth - dividerWidth - leftW)
+      primaryBodyWidth = leftW
+      divider.isHidden = false
+      divider.frame = NSRect(x: sidebarWidth + leftW, y: bodyTop, width: dividerWidth, height: bodyHeight)
+      secondary.view.isHidden = false
+      secondary.view.frame = NSRect(x: sidebarWidth + leftW + dividerWidth, y: bodyTop, width: rightW, height: bodyHeight)
+      secondary.layoutChrome()
+    } else {
+      primaryBodyWidth = availableBodyWidth
+      dualPaneDivider?.isHidden = true
+      secondaryBrowser?.view.isHidden = true
+    }
+    content.frame = NSRect(x: sidebarWidth, y: bodyTop + errorHeight, width: primaryBodyWidth, height: bodyHeight - errorHeight)
+    errorBar.frame = NSRect(x: sidebarWidth, y: bodyTop, width: primaryBodyWidth, height: errorHeight); errorBar.isHidden = errorHeight == 0
     errorLabel.frame = NSRect(x: 16, y: 9, width: max(0, errorBar.bounds.width - (privacySettings.isHidden ? 110 : 150)), height: 18)
     errorClose.frame = NSRect(x: errorBar.bounds.width - 35, y: 4, width: 27, height: 27)
     privacySettings.frame = NSRect(x: errorBar.bounds.width - 128, y: 4, width: 88, height: 27)
     exitSearch.frame = NSRect(x: errorBar.bounds.width - 91, y: 4, width: 80, height: 27)
-    pane.frame = NSRect(x: width - paneWidth, y: bodyTop, width: paneWidth, height: bodyHeight); pane.isHidden = paneMode.isEmpty
+    pane.frame = NSRect(x: width - paneWidth, y: bodyTop, width: paneWidth, height: bodyHeight); pane.isHidden = isSecondaryPane || paneMode.isEmpty
     let tabDocumentWidth = tabs.isEmpty ? 0 : CGFloat(tabs.count - 1) * ExplorerTabView.bodyWidth + tabSize.width
-    let tabsWidth = min(tabDocumentWidth, max(0, width - 210))
-    tabsScroll.frame = NSRect(x: 94, y: tabTopInset, width: tabsWidth, height: tabSize.height)
+    let tabsLeading: CGFloat = isSecondaryPane ? 10 : 94
+    let tabsWidth = min(tabDocumentWidth, max(0, width - tabsLeading - 64))
+    tabsScroll.frame = NSRect(x: tabsLeading, y: tabTopInset, width: tabsWidth, height: tabSize.height)
     tabsDocument.frame.size = NSSize(width: tabDocumentWidth, height: tabSize.height)
     let addTabHeight: CGFloat = 24
     addTabButton.frame = NSRect(x: tabsScroll.frame.maxX + 8, y: tabsScroll.frame.midY - addTabHeight / 2, width: 32, height: addTabHeight)
@@ -1021,6 +1047,7 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
   }
   func stopObserving() {
     guard !stopped else { return }; stopped = true; generation += 1; queryGeneration += 1
+    secondaryBrowser?.stopObserving()
     selectionManager.endTracking()
     addressBar.RevertEditChanges()
     directoryWatcher.stop(); automaticRead?.cancel(); reconnectTask?.cancel(); reconnectTask = nil; refreshWork?.cancel(); refreshWork = nil

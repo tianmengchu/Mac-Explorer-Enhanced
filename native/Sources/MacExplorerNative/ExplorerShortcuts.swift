@@ -42,6 +42,7 @@ enum ExplorerShortcuts {
     .init(id: "tiles", title: NL("平铺视图"), defaults: ["Control+Shift+7"]),
     .init(id: "content", title: NL("内容视图"), defaults: ["Control+Shift+8"]),
     .init(id: "preview", title: NL("预览窗格"), defaults: ["Command+Shift+P"]),
+    .init(id: "dual-pane", title: NL("双栏分屏"), defaults: ["Command+Alt+2", "Control+Shift+D"]),
     .init(id: "hidden", title: NL("隐藏的项目"), defaults: ["Command+Shift+."]),
     .init(id: "details-pane", title: NL("详细信息窗格"), defaults: ["Command+I", "Control+I", "Alt+Enter"]),
     .init(id: "refresh", title: NL("刷新"), defaults: ["F5", "Control+R"]),
