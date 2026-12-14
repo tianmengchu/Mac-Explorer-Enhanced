@@ -85,3 +85,69 @@ public enum FilePropertiesReader {
     return FileProperties(size: size, allocated: allocated, files: files, folders: folders, skipped: skipped, symlinks: symlinks, readOnly: readOnly, created: created, modified: modified, metadata: metadata)
   }
 }
+
+public struct FilePropertyWriteRequest: Sendable {
+  public var hidden: Bool?
+  public var locked: Bool?
+  public var posixMode: UInt16?
+  public init(hidden: Bool? = nil, locked: Bool? = nil, posixMode: UInt16? = nil) {
+    self.hidden = hidden; self.locked = locked; self.posixMode = posixMode
+  }
+  public var isEmpty: Bool { hidden == nil && locked == nil && posixMode == nil }
+}
+
+public enum FilePropertiesWriter {
+  public static func apply(_ request: FilePropertyWriteRequest, to url: URL, expectedIdentity: String? = nil) throws {
+    guard !request.isEmpty else { return }
+    guard url.isFileURL, url.path.hasPrefix("/"), !url.path.contains("\0") else { throw CocoaError(.fileWriteInvalidFileName) }
+    var targetURL = url.standardizedFileURL
+    let path = targetURL.path
+
+    func currentStat() throws -> stat {
+      var st = stat()
+      guard path.withCString({ Darwin.lstat($0, &st) }) == 0 else {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: path])
+      }
+      return st
+    }
+    func identity(_ st: stat) -> String {
+      "\(st.st_dev):\(st.st_ino):\(st.st_birthtimespec.tv_sec):\(st.st_birthtimespec.tv_nsec)"
+    }
+
+    let before = try currentStat()
+    if let expectedIdentity, identity(before) != expectedIdentity {
+      throw NSError(domain: "MacExplorer.Properties", code: 1, userInfo: [NSLocalizedDescriptionKey: NL("目标文件已变更，已取消属性修改。")])
+    }
+
+    // Unlock first if requested so subsequent chmod/hidden writes succeed.
+    if request.locked == false {
+      var rv = URLResourceValues(); rv.isUserImmutable = false
+      try targetURL.setResourceValues(rv)
+    }
+
+    if let mode = request.posixMode {
+      guard path.withCString({ Darwin.chmod($0, mode_t(mode & 0o7777)) }) == 0 else {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: path])
+      }
+      let verified = try currentStat()
+      guard UInt16(verified.st_mode & 0o7777) == (mode & 0o7777) else {
+        throw NSError(domain: "MacExplorer.Properties", code: 2, userInfo: [NSLocalizedDescriptionKey: NL("权限写入未能生效。")])
+      }
+    }
+
+    if let hidden = request.hidden {
+      var rv = URLResourceValues(); rv.isHidden = hidden
+      try targetURL.setResourceValues(rv)
+      let readBack = (try? targetURL.resourceValues(forKeys: [.isHiddenKey]).isHidden) ?? false
+      if !targetURL.lastPathComponent.hasPrefix("."), readBack != hidden {
+        throw NSError(domain: "MacExplorer.Properties", code: 3, userInfo: [NSLocalizedDescriptionKey: NL("隐藏属性未能生效。")])
+      }
+    }
+
+    // Lock last so all other attribute writes above succeed first.
+    if request.locked == true {
+      var rv = URLResourceValues(); rv.isUserImmutable = true
+      try targetURL.setResourceValues(rv)
+    }
+  }
+}

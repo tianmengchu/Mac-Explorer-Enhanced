@@ -278,9 +278,27 @@ extension BrowserController {
       guard let self, let expected = expectedIdentity else { return }
       self.runSingle { try FileActions.rename(entry.url, to: name, expectedIdentity: expected) }
     } : nil
+    let applyAttributes: ((Bool?, Bool?, UInt16?) -> Void)? = chosen.count == 1 && !viewingTrash ? { [weak self] hidden, locked, posixMode in
+      guard let self else { return }
+      let req = FilePropertyWriteRequest(hidden: hidden, locked: locked, posixMode: posixMode)
+      guard !req.isEmpty else { return }
+      let targetURL = entry.url, expected = expectedIdentity
+      Task { @MainActor [weak self] in
+        do {
+          try await Task.detached(priority: .userInitiated) {
+            try FilePropertiesWriter.apply(req, to: targetURL, expectedIdentity: expected)
+          }.value
+          self?.reload()
+        } catch {
+          guard let self else { return }
+          self.operationError = self.errorMessage(error, at: targetURL)
+          self.render()
+        }
+      }
+    } : nil
     let present: (NSImage) -> Void = { [weak self, weak window] icon in
       guard let self, let window, window.isVisible, self.selectedPaths == selection else { return }
-      ExplorerDialogs.properties(in: window, title: title, icon: icon, values: initial, rename: rename, load: {
+      ExplorerDialogs.properties(in: window, title: title, icon: icon, values: initial, rename: rename, onApplyAttributes: applyAttributes, load: {
         let task = Task.detached(priority: .utility) { try FilePropertiesReader.read(urls) }
         let result = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
         var values = Array(initial.prefix(2)) + [(NL("大小"), ExplorerFormat.size(result.size)), (NL("占用空间"), ExplorerFormat.size(result.allocated) + NL("（{0} 字节）", result.allocated.formatted(.number.locale(NativeLanguage.formatLocale))))]

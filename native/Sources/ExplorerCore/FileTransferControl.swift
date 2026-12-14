@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-public enum FileTransferDecision: Sendable { case retry, skip, cancel, keepBoth, replace, continueWithoutProperties }
+public enum FileTransferDecision: Sendable { case retry, skip, cancel, keepBoth, replace, merge, continueWithoutProperties }
 public struct FileTransferProblem: Sendable {
   public let source: URL
   public let destination: URL
@@ -10,9 +10,10 @@ public struct FileTransferProblem: Sendable {
   public var moving: Bool = false
   public var collision: Bool = false
   public let canReplace: Bool
-  public init(source: URL, destination: URL, message: String, propertyLoss: Bool, moving: Bool = false, collision: Bool = false, canReplace: Bool = false) {
+  public let canMerge: Bool
+  public init(source: URL, destination: URL, message: String, propertyLoss: Bool, moving: Bool = false, collision: Bool = false, canReplace: Bool = false, canMerge: Bool = false) {
     self.source = source; self.destination = destination; self.message = message; self.propertyLoss = propertyLoss; self.moving = moving; self.collision = collision
-    self.canReplace = canReplace
+    self.canReplace = canReplace; self.canMerge = canMerge
   }
 }
 public enum FileTransferMode: Sendable { case system, serverSide }
@@ -29,7 +30,9 @@ public struct FileTransferProgress: Sendable {
 /// One user operation, shared by its background worker and window. Never process-global.
 public final class FileTransferControl: @unchecked Sendable {
   private let lock = NSLock()
+  private let pauseCondition = NSCondition()
   private var cancelled = false
+  private var paused = false
   private var lastProgress = Date.distantPast
   private var lastSource: URL?
   private var lastMode: FileTransferMode?
@@ -45,9 +48,33 @@ public final class FileTransferControl: @unchecked Sendable {
   public init(onProblem: ((FileTransferProblem) -> FileTransferDecision)? = nil, onProgress: ((FileTransferProgress) -> Void)? = nil, serverSideCopy: (any ServerSideCopyProvider)? = nil, onPhase: ((FileTransferPhase) -> Void)? = nil, onTiming: ((FileTransferTiming) -> Void)? = nil) {
     self.onProblem = onProblem; self.onProgress = onProgress; self.serverSideCopy = serverSideCopy; self.onPhase = onPhase; self.onTiming = onTiming
   }
-  public func cancel() { lock.lock(); cancelled = true; lock.unlock() }
-  public var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
-  func check() throws { if isCancelled { throw CancellationError() } }
+  public func cancel() {
+    pauseCondition.lock()
+    cancelled = true
+    paused = false
+    pauseCondition.broadcast()
+    pauseCondition.unlock()
+  }
+  public var isCancelled: Bool {
+    pauseCondition.lock(); defer { pauseCondition.unlock() }; return cancelled
+  }
+  public var isPaused: Bool {
+    pauseCondition.lock(); defer { pauseCondition.unlock() }; return paused
+  }
+  public func setPaused(_ value: Bool) {
+    pauseCondition.lock()
+    if !cancelled { paused = value }
+    if !paused { pauseCondition.broadcast() }
+    pauseCondition.unlock()
+  }
+  public func waitIfPaused() throws {
+    pauseCondition.lock()
+    while paused && !cancelled { pauseCondition.wait() }
+    let didCancel = cancelled
+    pauseCondition.unlock()
+    if didCancel { throw CancellationError() }
+  }
+  func check() throws { try waitIfPaused() }
   func decide(_ problem: FileTransferProblem) -> FileTransferDecision {
     if isCancelled { return .cancel }
     let started = ProcessInfo.processInfo.systemUptime

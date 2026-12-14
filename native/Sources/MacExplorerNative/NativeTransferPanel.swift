@@ -8,6 +8,7 @@ final class NativeTransferPanel: NSObject, NSWindowDelegate {
   let label = NSTextField(labelWithString: NL("正在准备…"))
   let progress = NSProgressIndicator()
   let statistics = NSTextField(labelWithString: "")
+  let pauseButton = NSButton(title: NL("暂停"), target: nil, action: nil)
   let cancel = NSButton(title: NL("取消"), target: nil, action: nil)
   private var finished = false
   private var lastUpdate = Date.distantPast
@@ -25,6 +26,7 @@ final class NativeTransferPanel: NSObject, NSWindowDelegate {
     window.title = NL("传输文件"); window.isReleasedWhenClosed = false; window.delegate = self
     label.frame = NSRect(x: 20, y: 126, width: 400, height: 22); label.lineBreakMode = .byTruncatingMiddle
     progress.frame = NSRect(x: 20, y: 98, width: 400, height: 16); progress.style = .bar; progress.isIndeterminate = true; progress.startAnimation(nil)
+    pauseButton.frame = NSRect(x: 230, y: 16, width: 90, height: 30); pauseButton.bezelStyle = .rounded; pauseButton.target = self; pauseButton.action = #selector(togglePause)
     cancel.frame = NSRect(x: 330, y: 16, width: 90, height: 30); cancel.bezelStyle = .rounded; cancel.target = self; cancel.action = #selector(cancelTransfer)
     statistics.frame = NSRect(x: 20, y: 66, width: 400, height: 22)
     statistics.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); statistics.textColor = .secondaryLabelColor
@@ -32,14 +34,21 @@ final class NativeTransferPanel: NSObject, NSWindowDelegate {
     speedTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.renderStatistics() }
     }
-    for view in [label, progress, statistics, cancel] { window.contentView?.addSubview(view) }
+    for view in [label, progress, statistics, pauseButton, cancel] { window.contentView?.addSubview(view) }
     if let parent { window.setFrameOrigin(NSPoint(x: parent.frame.midX - 220, y: parent.frame.midY - 88)) } else { window.center() }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
       guard let self, self.showsWindows, !self.finished else { return }; self.window.orderFront(nil)
     }
   }
+  @objc private func togglePause() {
+    guard !finished, let control, !control.isCancelled else { return }
+    let next = !control.isPaused
+    control.setPaused(next)
+    pauseButton.title = next ? NL("继续") : NL("暂停")
+    renderStatistics()
+  }
   @objc private func cancelTransfer() {
-    control?.cancel(); cancel.isEnabled = false; label.stringValue = NL("正在取消…")
+    control?.cancel(); cancel.isEnabled = false; pauseButton.isEnabled = false; label.stringValue = NL("正在取消…")
     if let (alert, _) = pendingAlert { resolve(alert, response: .abort) }
   }
   func windowShouldClose(_ sender: NSWindow) -> Bool { if finished { return true }; cancelTransfer(); return false }
@@ -70,13 +79,30 @@ final class NativeTransferPanel: NSObject, NSWindowDelegate {
     if value != .copying { progress.isIndeterminate = true; progress.startAnimation(nil) }
     renderStatistics()
   }
+  private static func formatRemaining(_ seconds: Double) -> String {
+    let total = max(1, Int(seconds.rounded()))
+    if total < 60 { return NL("剩余约 {0} 秒", total) }
+    let minutes = total / 60, secs = total % 60
+    if minutes < 60 { return secs > 0 ? NL("剩余约 {0} 分 {1} 秒", minutes, secs) : NL("剩余约 {0} 分", minutes) }
+    let hours = minutes / 60, remMins = minutes % 60
+    return remMins > 0 ? NL("剩余约 {0} 小时 {1} 分", hours, remMins) : NL("剩余约 {0} 小时", hours)
+  }
   private func renderStatistics() {
+    if control?.isPaused == true {
+      let base = latest.map { ExplorerFormat.size($0.completedBytes) + " / " + ExplorerFormat.size($0.totalBytes) + " · " } ?? ""
+      statistics.stringValue = base + NL("已暂停")
+      return
+    }
     guard phase == .copying, let value = latest else { statistics.stringValue = ""; return }
     var speed = "—"
+    var eta = ""
     if ProcessInfo.processInfo.systemUptime - value.observedAt <= 2, let rate = value.bytesPerSecond, rate.isFinite, rate > 0 {
       speed = ExplorerFormat.size(Int64(min(rate, Double(Int64.max / 2)))) + "/s"
+      if value.totalBytes > value.completedBytes {
+        eta = " · " + Self.formatRemaining(Double(value.totalBytes - value.completedBytes) / rate)
+      }
     }
-    statistics.stringValue = ExplorerFormat.size(value.completedBytes) + " / " + ExplorerFormat.size(value.totalBytes) + " · " + NL("速度：{0}", speed)
+    statistics.stringValue = ExplorerFormat.size(value.completedBytes) + " / " + ExplorerFormat.size(value.totalBytes) + " · " + NL("速度：{0}", speed) + eta
   }
   func close() {
     finished = true; speedTimer?.invalidate(); speedTimer = nil
@@ -116,6 +142,10 @@ final class NativeTransferPanel: NSObject, NSWindowDelegate {
     if value.canReplace {
       alert.informativeText += "\n" + NL("替换会将目标中的现有文件移入回收站。")
       alert.addButton(withTitle: NL("替换")); decisions.append(.replace)
+    }
+    if value.canMerge {
+      alert.informativeText += "\n" + NL("合并会将源文件夹中的项目复制或移动到目标文件夹内。")
+      alert.addButton(withTitle: NL("合并")); decisions.append(.merge)
     }
     alert.addButton(withTitle: NL("取消")); decisions.append(.cancel)
     alert.buttons.last?.keyEquivalent = "\u{1b}"

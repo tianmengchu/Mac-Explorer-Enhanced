@@ -126,15 +126,19 @@ enum ExplorerDialogs {
     }
   }
 
-  static func properties(in window: NSWindow, title: String, icon: NSImage?, values: [(String, String)], rename: ((String) -> Void)? = nil, load: (() async throws -> EDPropertyValues)? = nil) {
-    let body = EDPropertiesBody(title: title, icon: icon, values: values, editable: rename != nil)
+  static func properties(in window: NSWindow, title: String, icon: NSImage?, values: [(String, String)], rename: ((String) -> Void)? = nil, onApplyAttributes: ((Bool?, Bool?, UInt16?) -> Void)? = nil, load: (() async throws -> EDPropertyValues)? = nil) {
+    let body = EDPropertiesBody(title: title, icon: icon, values: values, editable: rename != nil, attributesEditable: onApplyAttributes != nil)
     let dialog = EDPresentation(parent: window, title: NL("{0} 属性", title), size: NSSize(width: 490, height: 600), body: body, compact: true, draggable: true)
-    if rename != nil { dialog.surface.primary.title = NL("保存"); dialog.surface.primary.isEnabled = false }
+    if rename != nil || onApplyAttributes != nil { dialog.surface.primary.title = NL("保存"); dialog.surface.primary.isEnabled = false }
     dialog.onSubmit = { [weak dialog, weak body] in
       guard let dialog, let body else { return }
       let value = body.name.stringValue
+      let attrs = body.pendingAttributeChanges()
       dialog.close()
       if value != title { rename?(value) }
+      if attrs.hidden != nil || attrs.locked != nil || attrs.posixMode != nil {
+        onApplyAttributes?(attrs.hidden, attrs.locked, attrs.posixMode)
+      }
     }
     dialog.present(focus: nil)
     if let load {
@@ -925,12 +929,36 @@ final class EDPropertyIdentity: EDView, NSTextFieldDelegate {
 }
 private final class EDPropertyAttribute: EDView {
   private let label = edLabel(NL("属性")), toggle: EDButton
-  init(title: String, value: String, first: Bool) {
-    toggle = EDButton(title: title, style: .checkbox); toggle.checked = value == NL("是"); toggle.readOnly = true
+  init(title: String, value: String, first: Bool, editable: Bool = false, onToggle: ((Bool) -> Void)? = nil) {
+    toggle = EDButton(title: title, style: .checkbox); toggle.checked = value == NL("是"); toggle.readOnly = !editable
     super.init(frame: .zero); label.isHidden = !first; label.textColor = ExplorerPalette.secondary; addSubview(label); addSubview(toggle)
+    if editable {
+      toggle.onPress = { [weak toggle] in
+        guard let toggle else { return }
+        toggle.checked.toggle()
+        onToggle?(toggle.checked)
+      }
+    }
   }
   required init?(coder: NSCoder) { fatalError() }
   override func layout() { super.layout(); label.frame = NSRect(x: 0, y: 4, width: 72, height: 20); toggle.frame = NSRect(x: 86, y: 0, width: max(0, bounds.width - 86), height: 26) }
+}
+private final class EDPropertyPermissionEditor: EDView {
+  private let label = edLabel(NL("修改权限（八进制）"))
+  let field = ExplorerTextField()
+  init(initial: String) {
+    super.init(frame: .zero)
+    label.textColor = ExplorerPalette.secondary
+    field.stringValue = initial
+    field.placeholderString = "644"
+    addSubview(label); addSubview(field)
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  override func layout() {
+    super.layout()
+    label.frame = NSRect(x: 0, y: 6, width: 132, height: 20)
+    field.frame = NSRect(x: 138, y: 2, width: 96, height: 28)
+  }
 }
 private final class EDPropertiesBody: EDView {
   private let tabs = [NL("常规"), NL("详细信息"), NL("权限")].map { EDButton(title: $0, style: .tab) }
@@ -938,9 +966,17 @@ private final class EDPropertiesBody: EDView {
   private let identity: EDPropertyIdentity
   private var values: EDPropertyValues
   private var section = 0
+  private let attributesEditable: Bool
+  private var initialHidden: Bool?
+  private var editedHidden: Bool?
+  private var initialLocked: Bool?
+  private var editedLocked: Bool?
+  private var initialPosix: String?
+  private var posixField: ExplorerTextField?
   var name: ExplorerTextField { identity.name }
-  init(title: String, icon: NSImage?, values: [(String, String)], editable: Bool) {
+  init(title: String, icon: NSImage?, values: [(String, String)], editable: Bool, attributesEditable: Bool = false) {
     identity = EDPropertyIdentity(title: title, icon: icon, editable: editable)
+    self.attributesEditable = attributesEditable
     self.values = EDPropertyValues(general: values)
     super.init(frame: .zero); content.bordered = true; addSubview(content)
     tabs[2].toolTip = NL("权限由文件系统或服务器提供；共享访问控制由服务器决定。")
@@ -954,12 +990,33 @@ private final class EDPropertiesBody: EDView {
     }
     select(0)
   }
+  func pendingAttributeChanges() -> (hidden: Bool?, locked: Bool?, posixMode: UInt16?) {
+    let h = (editedHidden != nil && editedHidden != initialHidden) ? editedHidden : nil
+    let l = (editedLocked != nil && editedLocked != initialLocked) ? editedLocked : nil
+    var mode: UInt16?
+    if let raw = posixField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
+       !raw.isEmpty, raw != initialPosix,
+       let parsed = UInt16(raw, radix: 8), parsed <= 0o7777 {
+      mode = parsed
+    }
+    return (h, l, mode)
+  }
   private func select(_ index: Int) {
     window?.makeFirstResponder(tabs[index]); section = index
     for (i, tab) in tabs.enumerated() { tab.checked = i == index }
     render()
   }
-  func update(values: EDPropertyValues) { self.values = values; render() }
+  func update(values: EDPropertyValues) {
+    self.values = values
+    for pair in values.general {
+      if pair.0 == NL("隐藏") { initialHidden = (pair.1 == NL("是")) }
+      if pair.0 == NL("只读") { initialLocked = (pair.1 == NL("是")) }
+    }
+    for pair in values.permissions where pair.0 == NL("POSIX 权限") {
+      initialPosix = pair.1
+    }
+    render()
+  }
   private func render() {
     content.flow.clear(); content.flow.padding = 19; content.flow.gap = 13
     if section == 0 { content.flow.add(identity) { _ in 61 } }
@@ -967,7 +1024,12 @@ private final class EDPropertiesBody: EDView {
     var attributes = false
     for pair in rows {
       if pair.0 == NL("只读") || pair.0 == NL("隐藏") {
-        let row = EDPropertyAttribute(title: pair.0, value: pair.1, first: !attributes); attributes = true
+        let isHiddenRow = pair.0 == NL("隐藏")
+        let currentBool = isHiddenRow ? (editedHidden ?? (pair.1 == NL("是"))) : (editedLocked ?? (pair.1 == NL("是")))
+        let row = EDPropertyAttribute(title: pair.0, value: currentBool ? NL("是") : NL("否"), first: !attributes, editable: attributesEditable) { [weak self] checked in
+          if isHiddenRow { self?.editedHidden = checked } else { self?.editedLocked = checked }
+        }
+        attributes = true
         content.flow.add(row) { _ in 26 }
       } else {
         let row = EDMetadataRow(pair, keyWidth: 85)
@@ -977,6 +1039,11 @@ private final class EDPropertiesBody: EDView {
         let separator = SurfaceView(); separator.color = ExplorerPalette.border
         content.flow.add(separator) { _ in 1 }
       }
+    }
+    if section == 2, attributesEditable, let initialPosix {
+      let editor = EDPropertyPermissionEditor(initial: posixField?.stringValue ?? initialPosix)
+      posixField = editor.field
+      content.flow.add(editor) { _ in 34 }
     }
     content.scroll.contentView.scroll(to: .zero)
     content.needsLayout = true; needsLayout = true

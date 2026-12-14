@@ -415,7 +415,34 @@ public enum FileActions {
           let collision = (try? entryInfo(candidate)) != nil
           let replacement = !move && collision && isCollision(error) && hooks.control != nil
             ? try? CopyReplacement(source: input, destination: candidate) : nil
-          let decision = hooks.control?.decide(FileTransferProblem(source: input, destination: candidate, message: error.localizedDescription, propertyLoss: false, collision: collision, canReplace: replacement != nil)) ?? .skip
+          let canMerge: Bool = {
+            guard collision, isCollision(error), hooks.control != nil,
+              let srcInfo = try? requiredInfo(input), let dstInfo = try? requiredInfo(candidate),
+              (srcInfo.st_mode & S_IFMT) == S_IFDIR, (dstInfo.st_mode & S_IFMT) == S_IFDIR,
+              !(srcInfo.st_dev == dstInfo.st_dev && srcInfo.st_ino == dstInfo.st_ino)
+            else { return false }
+            let srcPkg = (try? input.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+            let dstPkg = (try? candidate.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+            return !srcPkg && !dstPkg
+          }()
+          let decision = hooks.control?.decide(FileTransferProblem(source: input, destination: candidate, message: error.localizedDescription, propertyLoss: false, collision: collision, canReplace: replacement != nil, canMerge: canMerge)) ?? .skip
+          if decision == .merge, canMerge {
+            do {
+              let children = try FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil, options: [])
+              let nested = transfer(children, to: candidate, move: move, hooks: hooks, testTrash: testTrash, trashStore: trashStore)
+              succeeded.append(contentsOf: nested.succeeded)
+              errors.append(contentsOf: nested.errors)
+              changes.append(contentsOf: nested.changes)
+              transfers.append(contentsOf: nested.transfers)
+              if move && nested.errors.isEmpty && hooks.control?.isCancelled != true {
+                let remaining = (try? FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil, options: [])) ?? []
+                if remaining.isEmpty { try? FileManager.default.removeItem(at: input) }
+              }
+            } catch {
+              errors.append("\(input.path): \(error.localizedDescription)")
+            }
+            break
+          }
           if decision == .replace, let replacement {
             do {
               let item = try replacement.copy(hooks: hooks, testTrash: testTrash, trashStore: trashStore, changes: &changes, errors: &errors)
