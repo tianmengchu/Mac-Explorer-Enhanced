@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -116,3 +117,4 @@ enum NativeVolumeChecks {
     return checks
   }
 }
+#endif

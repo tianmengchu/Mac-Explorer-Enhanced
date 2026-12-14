@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -27,3 +28,4 @@ enum NativePrivacyChecks {
     guard predicate() else { throw NativeSmoke.Failure(description: "Permission UI check timed out") }
   }
 }
+#endif

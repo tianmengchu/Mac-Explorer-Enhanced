@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -41,3 +42,4 @@ enum NativeLanguageChecks {
     return checks
   }
 }
+#endif

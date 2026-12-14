@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -336,3 +337,4 @@ enum NativeColumnChecks {
     browser.stopObserving(); return ["Column intent survives process restart", "Hidden creation date remains the active sort"]
   }
 }
+#endif

@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -50,3 +51,4 @@ private final class ShortcutFixtureEvent: NSEvent {
   override var modifierFlags: NSEvent.ModifierFlags { flags }
   override var type: NSEvent.EventType { .keyDown }
 }
+#endif

@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -151,3 +152,4 @@ enum NativeTerminalChecks {
     return checks
   }
 }
+#endif

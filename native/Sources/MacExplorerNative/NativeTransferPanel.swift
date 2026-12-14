@@ -147,9 +147,9 @@ extension BrowserController {
     let panel = panel ?? NativeTransferPanel(parent: view.window)
     let smoke = ProcessInfo.processInfo.arguments.contains("--smoke-test")
     let diagnostics = smoke || !panel.showsWindows ? nil : TransferDiagnostics()
-    let logDirectory = Bundle.main.bundleIdentifier == "local.macexplorer.native-validation"
+    let logDirectory = Bundle.main.bundleIdentifier == AppIdentity.validationBundleID
       ? Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("transfer-logs")
-      : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!.appendingPathComponent(Bundle.main.bundleIdentifier ?? "local.macexplorer").appendingPathComponent("transfer-logs")
+      : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!.appendingPathComponent(Bundle.main.bundleIdentifier ?? AppIdentity.bundleID).appendingPathComponent("transfer-logs")
     let provider: NativeSMBDataCopier? = smoke || defaults.object(forKey: "serverSideTransfer") as? Bool == false ? nil : NativeSMBDataCopier(login: { [weak panel] server, account, previous, error in
       let reply = TransferDecisionReply()
       DispatchQueue.main.async {
@@ -191,6 +191,7 @@ extension BrowserController {
   }
 }
 
+#if EXPLORER_VALIDATION_CHECKS
 @MainActor
 enum NativeTransferPanelChecks {
   static func run() async throws -> [String] {
@@ -229,3 +230,4 @@ enum NativeTransferPanelChecks {
     return checks
   }
 }
+#endif

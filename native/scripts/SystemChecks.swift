@@ -49,7 +49,7 @@ struct SystemChecks {
     let viewer = NativeFileViewer(backupURL: backup, fixture: system)
     try check(!viewer.perform("status").enabled, "Electron viewer is independent")
     try check(viewer.perform("enable").canRestore, "Enable with restorable backup")
-    try check(read(system)["global"] as? String == "local.macexplorer.native-prototype", "Native bundle id")
+    try check(read(system)["global"] as? String == AppIdentity.bundleID, "Native bundle id")
     _ = try viewer.perform("enable")
     _ = try viewer.perform("restore")
     try check(read(system).isEqual(to: original), "Restore all original associations")
@@ -69,13 +69,13 @@ struct SystemChecks {
     try rejected("symlink backup") { _ = try viewer.perform("enable") }
     try check(read(system).isEqual(to: original), "Symlink rejection preserves preferences")
     try fm.removeItem(at: backup)
-    let native = "local.macexplorer.native-prototype"
+    let native = AppIdentity.bundleID
     let dead: Set<String> = ["com.removed.viewer", "com.removed.folders"]
     let aware = NativeFileViewer(backupURL: backup, fixture: system, appExists: { !dead.contains($0) })
     try check(aware.shouldPromptAtLaunch(suppressed: false, bundleID: native), "Prompt when another working viewer is set")
     try check(!aware.perform("status").staleViewer, "Working viewer is not stale")
     try check(!aware.shouldPromptAtLaunch(suppressed: true, bundleID: native), "Don't ask again suppresses the prompt")
-    try check(!aware.shouldPromptAtLaunch(suppressed: false, bundleID: "local.macexplorer.native-validation"), "Validation bundle never prompts")
+    try check(!aware.shouldPromptAtLaunch(suppressed: false, bundleID: AppIdentity.validationBundleID), "Validation bundle never prompts")
     try check(!aware.shouldPromptAtLaunch(suppressed: false, bundleID: nil), "Unknown bundle never prompts")
     try check(!fm.fileExists(atPath: backup.path) && read(system).isEqual(to: original), "Prompt decision writes nothing")
     let staleOriginal: [String: Any] = ["global":"com.removed.viewer", "handlers":[["LSHandlerContentType":"public.folder","LSHandlerRoleAll":"com.removed.folders"], ["LSHandlerContentType":"public.folder","LSHandlerRoleViewer":"com.apple.finder"], ["LSHandlerContentType":"public.text","LSHandlerRoleAll":"editor.app"]]]

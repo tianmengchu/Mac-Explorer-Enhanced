@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -185,3 +186,4 @@ enum NativeLifecycleChecks {
   }
   private static func failure(_ message: String) -> NSError { NSError(domain: "NativeLifecycleChecks", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
 }
+#endif

@@ -12,7 +12,7 @@ public struct NativeFileViewerState {
 public final class NativeFileViewer {
   // NSFileViewer is a compatibility preference, not a complete Finder replacement.
   public static let promptSuppressedKey = "fileViewerPromptSuppressed"
-  private let appID = "local.macexplorer.native-prototype"
+  private let appID = AppIdentity.bundleID
   let domain = "com.apple.LaunchServices/com.apple.launchservices.secure" as CFString
   let key = "NSFileViewer" as CFString
   private let testFile: URL?

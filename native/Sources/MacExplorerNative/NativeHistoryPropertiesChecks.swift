@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -120,3 +121,4 @@ enum NativeHistoryPropertiesChecks {
     return checks
   }
 }
+#endif

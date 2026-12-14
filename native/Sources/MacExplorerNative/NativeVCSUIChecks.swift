@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -170,3 +171,4 @@ enum NativePaneChecks {
     while !predicate() { guard Date() < deadline else { throw NativeSmoke.Failure(description: "Pane check timed out") }; try await Task.sleep(nanoseconds: 20_000_000) }
   }
 }
+#endif

@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -141,3 +142,4 @@ enum NativeParityChecks {
     return checks
   }
 }
+#endif

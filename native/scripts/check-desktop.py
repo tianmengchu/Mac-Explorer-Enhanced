@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="native-desktop-checks-") as temporary:
     executable = output / "desktop-checks"
     objects = [item for target in ["ExplorerCore", "SMBTransport", "CSMB2"] for item in sorted((build / (target + ".build")).rglob("*.o"))]
     subprocess.run([
-        "xcrun", "swiftc", "-parse-as-library", "-swift-version", "5",
+        "xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", "-D", "EXPLORER_VALIDATION_CHECKS",
         "-I", str(build / "Modules"),
         "-Xcc", "-fmodule-map-file=" + str(build / "SMBTransport.build/module.modulemap"),
         "-Xcc", "-I" + str(root / "Sources/SMBTransport/include"),

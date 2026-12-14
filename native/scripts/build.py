@@ -12,7 +12,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--validation", action="store_true", help="Build a separate bundle without replacing the running prototype")
 args = parser.parse_args()
 root = pathlib.Path(__file__).resolve().parents[1]
-subprocess.run(["swift", "build", "--package-path", str(root), "-c", "release"] + (["-Xswiftc", "-DEXPLORER_DELETION_TESTS"] if args.validation else []), check=True)
+subprocess.run(["swift", "build", "--package-path", str(root), "-c", "release"] + (["-Xswiftc", "-DEXPLORER_DELETION_TESTS", "-Xswiftc", "-DEXPLORER_VALIDATION_CHECKS"] if args.validation else []), check=True)
 bin_dir = pathlib.Path(subprocess.check_output(
     ["swift", "build", "--package-path", str(root), "-c", "release", "--show-bin-path"], text=True
 ).strip())
@@ -39,16 +39,16 @@ shutil.copy2(root / "Vendor" / "libsmb2" / "LICENCE-LGPL-2.1.txt", contents / "R
 shutil.copy2(root / "Vendor" / "libsmb2" / "COPYING", contents / "Resources" / "libsmb2-COPYING.txt")
 shutil.copy2(root / "Vendor" / "libsmb2" / "README.mac-explorer.md", contents / "Resources" / "libsmb2-SOURCE.txt")
 shutil.copy2(root / "ICON-LICENSE.txt", contents / "Resources" / "ICON-LICENSE.txt")
-shutil.copytree(root.parent / "electron" / "templates", contents / "Resources" / "templates", dirs_exist_ok=True)
+shutil.copytree(root / "Resources" / "templates", contents / "Resources" / "templates", dirs_exist_ok=True)
 shutil.copy2(bin_dir / "MacExplorerNative", contents / "MacOS" / "MacExplorerNative")
-icon_source = root.parent / "electron" / "native" / "FileIcon.swift"
+icon_source = root / "Helpers" / "FileIcon.swift"
 icon_binary = contents / "Resources" / "file-icon"
 if not icon_binary.exists() or icon_binary.stat().st_mtime < icon_source.stat().st_mtime:
     subprocess.run(["xcrun", "swiftc", "-O", "-target", f"{platform.machine()}-apple-macos13.0", str(icon_source), "-o", str(icon_binary)], check=True)
 subprocess.run(["codesign", "--force", "--sign", "-", str(icon_binary)], check=True)
 info = {
     "CFBundleExecutable": "MacExplorerNative",
-    "CFBundleIdentifier": "local.macexplorer.native-validation" if args.validation else "local.macexplorer.native-prototype",
+    "CFBundleIdentifier": "dev.tian.mac-explorer.validation" if args.validation else "dev.tian.mac-explorer",
     "CFBundleName": "Mac Explorer",
     "CFBundleDisplayName": "Mac Explorer",
     "CFBundlePackageType": "APPL",

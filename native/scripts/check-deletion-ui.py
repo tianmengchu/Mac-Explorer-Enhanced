@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="native-deletion-ui-") as temporary:
     objects = [item for target in ["ExplorerCore", "SMBTransport", "CSMB2"] for item in sorted((build / (target + ".build")).rglob("*.o"))]
     executable = temporary / "deletion-ui-checks"
     subprocess.run([
-        "xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", "-D", "EXPLORER_DELETION_TESTS", "-I", str(build / "Modules"),
+        "xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", "-D", "EXPLORER_VALIDATION_CHECKS", "-D", "EXPLORER_DELETION_TESTS", "-I", str(build / "Modules"),
         "-Xcc", "-fmodule-map-file=" + str(build / "SMBTransport.build/module.modulemap"),
         "-Xcc", "-I" + str(root / "Sources/SMBTransport/include"),
         "-Xcc", "-fmodule-map-file=" + str(root / "Vendor/libsmb2/include/module.modulemap"),

@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -56,3 +57,4 @@ enum NativeClipboardChecks {
     guard predicate() else { throw NativeSmoke.Failure(description: "Clipboard check timed out") }
   }
 }
+#endif

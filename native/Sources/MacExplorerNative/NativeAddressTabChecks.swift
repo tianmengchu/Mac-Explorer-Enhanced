@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -265,3 +266,4 @@ enum NativeAddressTabChecks {
     while !predicate() { guard Date() < deadline else { throw failure("Address/tab fixture timed out") }; try await Task.sleep(nanoseconds: 20_000_000) }
   }
 }
+#endif

@@ -36,7 +36,7 @@ public enum NativeUpdateFrequency: String, CaseIterable {
 }
 
 public enum NativeUpdateValidation {
-  public static let bundleID = "local.macexplorer.native-prototype"
+  public static let bundleID = AppIdentity.bundleID
   public static let appName = "Mac Explorer.app"
   public static let checksumName = "SHA256SUMS-native.txt"
   public static func failure(_ message: String) -> NSError { NSError(domain: "MacExplorer.NativeUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: NL(message)]) }

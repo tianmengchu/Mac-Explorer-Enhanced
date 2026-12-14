@@ -46,7 +46,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     let smoke = argument("--smoke-test")
     let comparison = argument("--compare")
     let explicitLocation = smoke ?? comparison ?? argument("--path")
+#if EXPLORER_VALIDATION_CHECKS
     let quitFixture = smoke.flatMap { NativeQuitChecks.fixture(root: $0, suite: argument("--quit-session-suite")) }
+#else
+    let quitFixture: UserDefaults? = nil
+#endif
     let defaults: UserDefaults
     if let quitFixture { defaults = quitFixture }
     else if smoke != nil || comparison != nil {
@@ -113,6 +117,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     if !pendingExternalURLs.isEmpty { let urls = pendingExternalURLs; pendingExternalURLs = []; openExternal(urls) }
     if smoke == nil && comparison == nil { DispatchQueue.main.async { [weak self] in self?.offerFileViewer() } }
     if smoke == nil && comparison == nil { systemIntegration?.desktop.restoreOnLaunch() }
+#if EXPLORER_VALIDATION_CHECKS
     if let comparison, let report = argument("--report") {
       Task { @MainActor in
         await NativeSmoke.compare(browser: browser, window: window, root: URL(fileURLWithPath: comparison), report: URL(fileURLWithPath: report))
@@ -123,6 +128,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         await NativeSmoke.run(browser: browser, window: window, root: URL(fileURLWithPath: smoke), report: URL(fileURLWithPath: report))
       }
     }
+#endif
   }
 
   private func offerFileViewer() {

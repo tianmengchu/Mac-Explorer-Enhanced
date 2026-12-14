@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -293,3 +294,4 @@ enum NativeInteractionChecks {
     guard let data = bitmap.representation(using: .png, properties: [:]) else { throw NativeSmoke.Failure(description: "Missing screenshot") }; try data.write(to: path)
   }
 }
+#endif

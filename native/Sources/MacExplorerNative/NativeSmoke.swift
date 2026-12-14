@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 import Quartz
@@ -568,3 +569,4 @@ enum NativeSmoke {
     try data.write(to: url)
   }
 }
+#endif

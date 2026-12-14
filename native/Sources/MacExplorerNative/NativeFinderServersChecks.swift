@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -51,3 +52,4 @@ enum NativeFinderServersChecks {
     return checks
   }
 }
+#endif

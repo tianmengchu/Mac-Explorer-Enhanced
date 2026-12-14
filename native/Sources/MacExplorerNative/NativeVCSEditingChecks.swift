@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 import Quartz
@@ -77,3 +78,4 @@ enum NativeVCSEditingChecks {
     while !condition() { guard Date() < deadline else { throw NativeSmoke.Failure(description: "VCS editor check timed out at line \(line)") }; try await Task.sleep(nanoseconds: 20_000_000) }
   }
 }
+#endif

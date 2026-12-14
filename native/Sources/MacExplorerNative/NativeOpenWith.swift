@@ -1,4 +1,5 @@
 import AppKit
+import ExplorerCore
 
 struct NativeOpenWithApplication: Sendable {
   let url: URL
@@ -22,7 +23,7 @@ enum NativeOpenWith {
 
   static func uniqueApplications(_ urls: [URL], defaultApplication: URL?) -> [NativeOpenWithApplication] {
     let defaultURL = defaultApplication?.resolvingSymlinksInPath()
-    let ownIDs = Set(["local.macexplorer.desktop", "local.macexplorer.native-prototype"])
+    let ownIDs = AppIdentity.legacyBundleIDs.union([AppIdentity.bundleID])
     func priority(_ url: URL) -> Int {
       if url == defaultURL { return 0 }
       if url.path.hasPrefix("/Applications/") || url.path.hasPrefix("/System/Applications/") { return 1 }
@@ -33,8 +34,8 @@ enum NativeOpenWith {
     let apps = urls.map { $0.resolvingSymlinksInPath() }.sorted { priority($0) < priority($1) }.filter { url in
       guard FileManager.default.fileExists(atPath: url.path) else { return false }
       let id = Bundle(url: url)?.bundleIdentifier
-      guard id != "local.macexplorer.native-validation" else { return false }
-      let key = id.map { ownIDs.contains($0) ? "local.macexplorer" : $0 } ?? url.path
+      guard id != AppIdentity.validationBundleID && id != "local.macexplorer.native-validation" else { return false }
+      let key = id.map { ownIDs.contains($0) ? AppIdentity.bundleID : $0 } ?? url.path
       return seen.insert(key).inserted
     }
     return apps.map { app in

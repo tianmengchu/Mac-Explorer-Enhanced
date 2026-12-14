@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 import Darwin
@@ -231,3 +232,4 @@ enum NativeCreatedDateChecks {
     return ["Persisted Created default and folder override restored in a fresh process", "Creation-date header and file order restored"]
   }
 }
+#endif

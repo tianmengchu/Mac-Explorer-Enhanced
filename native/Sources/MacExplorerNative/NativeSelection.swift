@@ -141,6 +141,7 @@ final class NativeExpandedNameView: SurfaceView {
   override func layout() { super.layout(); text.frame = bounds.insetBy(dx: 7, dy: 1) }
 }
 
+#if EXPLORER_VALIDATION_CHECKS
 @MainActor
 enum NativeSelectionChecks {
   static func runContextMenuInput(browser: BrowserController, window: NSWindow) throws -> [String] {
@@ -742,3 +743,4 @@ private final class SelectionFixtureItems: NSObject, NSCollectionViewDataSource 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem { created += 1; return collectionView.makeItem(withIdentifier: .init("fixture"), for: indexPath) }
 }
 private final class SelectionFixtureItem: NSCollectionViewItem { override func loadView() { view = NSView() } }
+#endif

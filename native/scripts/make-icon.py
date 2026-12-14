@@ -9,7 +9,7 @@ root = pathlib.Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--output', type=pathlib.Path, required=True)
 args = parser.parse_args()
-source = root.parent / 'design' / 'icon-selected-mirrored.png'
+source = root / 'Resources' / 'AppIconSource.png'
 output = args.output.resolve()
 output.parent.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='mac-explorer-native-icon-') as temporary:

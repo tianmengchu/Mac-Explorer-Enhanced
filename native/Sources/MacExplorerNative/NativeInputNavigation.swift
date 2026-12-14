@@ -97,6 +97,7 @@ final class NativeInputNavigation {
   }
 }
 
+#if EXPLORER_VALIDATION_CHECKS
 @MainActor
 enum NativeInputNavigationChecks {
   static func runBrowser(browser: BrowserController, window: NSWindow) async throws -> [String] {
@@ -210,3 +211,4 @@ private final class NavigationFixtureEvent: NSEvent {
   override var modifierFlags: NSEvent.ModifierFlags { fixtureFlags }
   override var timestamp: TimeInterval { fixtureTimestamp }
 }
+#endif

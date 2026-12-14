@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -107,3 +108,4 @@ enum NativeStartLocationChecks {
     return ["Startup page preference survives process restart", "Settings and initial browser agree on the persisted page"]
   }
 }
+#endif

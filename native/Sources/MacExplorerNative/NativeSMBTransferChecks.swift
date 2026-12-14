@@ -1,3 +1,4 @@
+#if EXPLORER_VALIDATION_CHECKS
 import AppKit
 import ExplorerCore
 
@@ -75,3 +76,4 @@ enum NativeSMBTransferChecks {
     return checks
   }
 }
+#endif
