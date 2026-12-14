@@ -138,6 +138,7 @@ public enum FilePropertiesWriter {
     if let hidden = request.hidden {
       var rv = URLResourceValues(); rv.isHidden = hidden
       try targetURL.setResourceValues(rv)
+      targetURL.removeAllCachedResourceValues()
       let readBack = (try? targetURL.resourceValues(forKeys: [.isHiddenKey]).isHidden) ?? false
       if !targetURL.lastPathComponent.hasPrefix("."), readBack != hidden {
         throw NSError(domain: "MacExplorer.Properties", code: 3, userInfo: [NSLocalizedDescriptionKey: NL("隐藏属性未能生效。")])
