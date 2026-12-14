@@ -20,20 +20,22 @@ public struct FileSearchFilters: Equatable, Sendable {
   public var date: FileSearchDate
   public var size: FileSearchSize
   public var tag: String
+  public var searchContent: Bool
 
-  public init(scope: FileSearchScope = .descendants, kind: FileSearchKind = .any, date: FileSearchDate = .any, size: FileSearchSize = .any, tag: String = "") {
-    self.scope = scope; self.kind = kind; self.date = date; self.size = size; self.tag = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+  public init(scope: FileSearchScope = .descendants, kind: FileSearchKind = .any, date: FileSearchDate = .any, size: FileSearchSize = .any, tag: String = "", searchContent: Bool = false) {
+    self.scope = scope; self.kind = kind; self.date = date; self.size = size; self.tag = tag.trimmingCharacters(in: .whitespacesAndNewlines); self.searchContent = searchContent
   }
 
   public var isDefault: Bool { self == FileSearchFilters() }
-  public var propertyList: [String: String] { ["scope": scope.rawValue, "kind": kind.rawValue, "date": date.rawValue, "size": size.rawValue, "tag": tag] }
+  public var propertyList: [String: String] { ["scope": scope.rawValue, "kind": kind.rawValue, "date": date.rawValue, "size": size.rawValue, "tag": tag, "searchContent": searchContent ? "1" : "0"] }
   public init(propertyList: Any?) {
     let values = propertyList as? [String: String] ?? [:]
     self.init(scope: FileSearchScope(rawValue: values["scope"] ?? "") ?? .descendants,
               kind: FileSearchKind(rawValue: values["kind"] ?? "") ?? .any,
               date: FileSearchDate(rawValue: values["date"] ?? "") ?? .any,
               size: FileSearchSize(rawValue: values["size"] ?? "") ?? .any,
-              tag: values["tag"] ?? "")
+              tag: values["tag"] ?? "",
+              searchContent: values["searchContent"] == "1")
   }
 
   public func matches(_ entry: FileEntry, now: Date = Date()) -> Bool {
@@ -80,6 +82,11 @@ public struct FileSearchFilters: Equatable, Sendable {
 
 public enum FileSearch {
   public static func search(in directory: URL, query: String, showHidden: Bool, mode: FileSearchMode = .text, filters: FileSearchFilters = .init()) throws -> FileSearchResult {
+    if mode == .text && !query.isEmpty {
+      if let spotlightResult = try SpotlightSearch.search(in: directory, query: query, showHidden: showHidden, filters: filters) {
+        return spotlightResult
+      }
+    }
     let expression: NSRegularExpression?
     if query.isEmpty || mode == .text { expression = nil } else {
       let pattern = mode == .wildcard

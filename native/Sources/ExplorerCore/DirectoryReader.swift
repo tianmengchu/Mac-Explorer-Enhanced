@@ -100,6 +100,36 @@ public enum DirectoryReader {
     )
   }
 
+  public static func entry(at url: URL) -> FileEntry? {
+    let manager = FileManager.default
+    guard let values = try? url.resourceValues(forKeys: resourceKeys),
+      let isLink = values.isSymbolicLink,
+      var isDirectory = values.isDirectory
+    else { return nil }
+    var isPackage = values.isPackage ?? false
+    if isLink {
+      var targetIsDirectory: ObjCBool = false
+      isDirectory = manager.fileExists(atPath: url.path, isDirectory: &targetIsDirectory) && targetIsDirectory.boolValue
+      isPackage = false
+      if isDirectory {
+        isPackage = (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isPackageKey]).isPackage) ?? false
+      }
+    }
+    return FileEntry(
+      url: url,
+      name: values.name ?? url.lastPathComponent,
+      isDirectory: isDirectory,
+      isSymbolicLink: isLink,
+      isPackage: isDirectory && isPackage,
+      size: isDirectory ? 0 : Int64(values.fileSize ?? 0),
+      modified: values.contentModificationDate,
+      isHidden: (values.isHidden ?? false) || url.lastPathComponent.hasPrefix("."),
+      created: values.creationDate,
+      resourceIdentifier: values.fileResourceIdentifier as? Data,
+      added: values.addedToDirectoryDate
+    )
+  }
+
   private enum ReadError: LocalizedError {
     case invalidURL
     case notDirectory

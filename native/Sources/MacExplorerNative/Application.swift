@@ -299,7 +299,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
       if let defaults = sessionDefaults {
         let states = installingUpdate || (preserveWindowsOnExit ?? (defaults.object(forKey: NativeSessions.restoreAfterQuitKey) as? Bool ?? false)) ? browserWindows.compactMap { owner -> NativeSavedWindow? in
           guard let controller = owner.contentViewController as? BrowserController else { return nil }
-          return NativeSavedWindow(locations: controller.tabs.map { $0.directory.absoluteString }, frame: NSStringFromRect(owner.frame))
+          return NativeSavedWindow(locations: controller.tabs.map { $0.directory.absoluteString }, frame: NSStringFromRect(owner.frame), activeTab: controller.activeTab, tabs: controller.savedTabs())
         } : []
         try NativeSessions.save(states, to: defaults)
         guard defaults.synchronize() else { throw NativeUpdateValidation.failure("无法保存窗口状态。") }
@@ -318,11 +318,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
   private func restoreWindows(defaults: UserDefaults) {
     let states = NativeSessions.load(defaults)
     guard let first = states.first else { return }
-    browser.restoreLocations(first.locations)
+    browser.restoreSession(first)
     restoreFrame(first.frame, for: window)
     for state in states.dropFirst() {
       let owner = createWindow(tab: BrowserTab(history: [browser.home]), source: browser, at: NSPoint(x: window.frame.minX + 160, y: window.frame.maxY))
-      (owner.contentViewController as? BrowserController)?.restoreLocations(state.locations)
+      (owner.contentViewController as? BrowserController)?.restoreSession(state)
       restoreFrame(state.frame, for: owner)
     }
   }

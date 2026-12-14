@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct BrowserLocationState {
   var selection = SelectionState()
   var requestedPaths: Set<String>?
+  var savedSelectedPaths: [String] = []
   var origin = NSPoint.zero
   var layout = ""
   var anchor: String?
@@ -13,11 +14,17 @@ struct BrowserLocationState {
   var revealPath: String?
 }
 
+struct BrowserSearchRecord: Codable, Equatable {
+  var query: String
+  var filters: [String: String]
+}
+
 struct BrowserTab {
   var id = UUID()
   var history: [URL]
   var index = 0
   var locationStates: [Int: BrowserLocationState] = [:]
+  var searchStates: [Int: BrowserSearchRecord] = [:]
   var directory: URL { history[index] }
 }
 
@@ -824,7 +831,7 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
     return mode == .details ? table.rect(ofRow: row) : collectionLayout.layoutAttributesForItem(at: IndexPath(item: row, section: 0))?.frame
   }
   func rememberLocationState() {
-    guard isViewLoaded, !loading, !searchActive, pendingLocationState == nil, lastError == nil, snapshot.map({ sameLocation($0.directory, directory) }) == true else { return }
+    guard isViewLoaded, !loading, pendingLocationState == nil, lastError == nil, snapshot.map({ sameLocation($0.directory, directory) }) == true else { return }
     let origin = fileScroll.contentView.bounds.origin
     let first: Int?
     if mode == .details {
@@ -833,7 +840,7 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
     } else {
       first = collectionLayout.layoutAttributesForElements(in: collection.visibleRect).compactMap { $0.indexPath.flatMap { entryIndex(at: $0.item) } }.first
     }
-    var state = BrowserLocationState(selection: selectionManager.state, origin: origin, layout: locationLayout)
+    var state = BrowserLocationState(selection: selectionManager.state, savedSelectedPaths: Array(selectedPaths), origin: origin, layout: locationLayout)
     if let first, let frame = itemFrame(first) { state.anchor = entries[first].id; state.anchorOffset = NSPoint(x: frame.minX - origin.x, y: frame.minY - origin.y) }
     let current = tabs[activeTab].index
     tabs[activeTab].locationStates[current] = state
@@ -855,11 +862,24 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
   func travelHistory(_ delta: Int) {
     let next = tabs[activeTab].index + delta
     guard tabs[activeTab].history.indices.contains(next) else { return }
-    let source = directory; rememberLocationState(); tabs[activeTab].index = next
+    let source = directory; let wasSearch = searchActive
+    rememberLocationState(); tabs[activeTab].index = next
     var state = tabs[activeTab].locationStates[next] ?? BrowserLocationState()
-    if let child = childLocation(from: source, in: directory) { state.requestedPaths = [child.path]; state.revealPath = child.path }
+    if !wasSearch, tabs[activeTab].searchStates[next] == nil, let child = childLocation(from: source, in: directory) {
+      state.requestedPaths = [child.path]; state.revealPath = child.path
+    }
     prepareLocationState(state)
-    search.stringValue = ""; searchActive = false; restoreView(directory, touch: true); reload()
+    if let record = tabs[activeTab].searchStates[next] {
+      search.stringValue = record.query
+      searchFilters = FileSearchFilters(propertyList: record.filters)
+      searchBox.filtersActive = !searchFilters.isDefault
+      searchBox.update()
+      restoreView(directory, touch: true)
+      performSearch(recordHistory: false)
+    } else {
+      search.stringValue = ""; searchActive = false; searchBox.update()
+      restoreView(directory, touch: true); reload()
+    }
   }
   func restoreLocationState() {
     guard let state = pendingLocationState, !loading else { return }
@@ -881,16 +901,17 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
     if let desktop { desktop.openFolder(url); return }
     let target = url.standardizedFileURL
     let source = directory
-    if addHistory && !sameLocation(target, source) {
+    if addHistory && (!sameLocation(target, source) || searchActive) {
       rememberLocationState()
       var state = BrowserLocationState()
-      if let child = childLocation(from: source, in: target) {
-        if let previous = tabs[activeTab].history.indices.reversed().first(where: { sameLocation(tabs[activeTab].history[$0], target) && tabs[activeTab].locationStates[$0] != nil }) { state = tabs[activeTab].locationStates[previous]! }
+      if !searchActive, let child = childLocation(from: source, in: target) {
+        if let previous = tabs[activeTab].history.indices.reversed().first(where: { sameLocation(tabs[activeTab].history[$0], target) && tabs[activeTab].searchStates[$0] == nil && tabs[activeTab].locationStates[$0] != nil }) { state = tabs[activeTab].locationStates[previous]! }
         state.requestedPaths = [child.path]; state.revealPath = child.path
       }
       let end = tabs[activeTab].index
       tabs[activeTab].history = Array(tabs[activeTab].history.prefix(end + 1)) + [target]
       tabs[activeTab].locationStates = tabs[activeTab].locationStates.filter { $0.key <= end }
+      tabs[activeTab].searchStates = tabs[activeTab].searchStates.filter { $0.key <= end }
       tabs[activeTab].index = tabs[activeTab].history.count - 1
       prepareLocationState(state)
     }

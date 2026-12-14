@@ -28,6 +28,22 @@ extension BrowserController {
   }
   @objc func newTab() { openTab(at: NativeStartLocation.load(defaults).url(home: home, defaults: defaults)) }
   @objc func closeTab() { if desktop != nil { return }; closeTab(at: activeTab) }
+  func activateCurrentTab() {
+    let idx = tabs[activeTab].index
+    let state = tabs[activeTab].locationStates[idx] ?? BrowserLocationState()
+    prepareLocationState(state)
+    if let record = tabs[activeTab].searchStates[idx] {
+      search.stringValue = record.query
+      searchFilters = FileSearchFilters(propertyList: record.filters)
+      searchBox.filtersActive = !searchFilters.isDefault
+      searchBox.update()
+      restoreView(directory, touch: true)
+      performSearch(recordHistory: false)
+    } else {
+      search.stringValue = ""; searchActive = false; searchBox.update()
+      restoreView(directory, touch: true); reload()
+    }
+  }
   func closeTab(at index: Int) {
     guard tabs.indices.contains(index) else { return }
     if tabs.count == 1 { view.window?.close(); return }
@@ -35,13 +51,12 @@ extension BrowserController {
     rememberLocationState()
     tabs.remove(at: index)
     if index < activeTab || wasActive { activeTab = max(0, activeTab - 1) }
-    if wasActive { prepareLocationState(tabs[activeTab].locationStates[tabs[activeTab].index] ?? BrowserLocationState()); search.stringValue = ""; searchActive = false; restoreView(directory, touch: true); reload() } else { rebuildTabs() }
+    if wasActive { activateCurrentTab() } else { rebuildTabs() }
   }
   func switchTab(to index: Int) {
     guard tabs.indices.contains(index), index != activeTab else { return }
     rememberLocationState(); activeTab = index
-    prepareLocationState(tabs[activeTab].locationStates[tabs[activeTab].index] ?? BrowserLocationState())
-    search.stringValue = ""; searchActive = false; restoreView(directory, touch: true); reload()
+    activateCurrentTab()
   }
   @objc func back() { travelHistory(-1) }
   @objc func forward() { travelHistory(1) }
@@ -81,15 +96,42 @@ extension BrowserController {
   func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
   func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! { previewURLs[index] }
 
-  func performSearch() {
+  func performSearch(recordHistory: Bool = true) {
     if !directory.isFileURL { specialView.filter(search.stringValue); return }
     let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !query.isEmpty || !searchFilters.isDefault else { searchActive = false; reload(); return }
+    guard !query.isEmpty || !searchFilters.isDefault else {
+      if searchActive {
+        let cur = tabs[activeTab].index
+        if tabs[activeTab].searchStates[cur] != nil, cur > 0, tabs[activeTab].searchStates[cur - 1] == nil, sameLocation(tabs[activeTab].history[cur - 1], directory) {
+          travelHistory(-1); return
+        }
+        tabs[activeTab].searchStates.removeValue(forKey: cur)
+      }
+      searchActive = false; reload(); return
+    }
+    let record = BrowserSearchRecord(query: query, filters: searchFilters.propertyList)
+    if recordHistory {
+      let cur = tabs[activeTab].index
+      if tabs[activeTab].searchStates[cur] == nil {
+        rememberLocationState()
+        tabs[activeTab].history = Array(tabs[activeTab].history.prefix(cur + 1)) + [directory]
+        tabs[activeTab].locationStates = tabs[activeTab].locationStates.filter { $0.key <= cur }
+        tabs[activeTab].searchStates = tabs[activeTab].searchStates.filter { $0.key <= cur }
+        tabs[activeTab].index = tabs[activeTab].history.count - 1
+      }
+      tabs[activeTab].searchStates[tabs[activeTab].index] = record
+      pendingLocationState = nil
+    }
     directoryWatcher.stop(); automaticRead?.cancel(); automaticRead = nil; refreshWork?.cancel(); refreshWork = nil; refreshPending = false
     generation += 1; queryGeneration += 1; loadTask?.cancel(); queryTask?.cancel(); searchTask?.cancel()
     let token = generation, target = directory, hidden = showHidden
     let mode = FileSearchMode(rawValue: defaults.string(forKey: "searchMode") ?? "") ?? .text, filters = searchFilters
-    loading = true; loadingReplacesContents = true; lastError = nil; snapshot = nil; entries = []; searchActive = true; selectedPaths = []; render()
+    loading = true; loadingReplacesContents = true; lastError = nil; snapshot = nil; entries = []; searchActive = true
+    if recordHistory { selectedPaths = [] }
+    addressBar.homeDirectory = home
+    addressBar.SetNavigationState(AddressNavigationState(location: target, title: target.isFileURL ? nil : locationLabel(target), tab: tabs[activeTab].id))
+    backButton.isEnabled = tabs[activeTab].index > 0; forwardButton.isEnabled = tabs[activeTab].index + 1 < tabs[activeTab].history.count; upButton.isEnabled = target.path != "/"
+    rebuildTabs(); render()
     let task = Task.detached(priority: .userInitiated) { try FileSearch.search(in: target, query: query, showHidden: hidden, mode: mode, filters: filters) }; searchTask = task
     Task { @MainActor [weak self] in
       do { let result = try await task.value; guard let self, self.generation == token else { return }; self.snapshot = DirectorySnapshot(directory: target, entries: result.entries, skippedCount: result.skipped, elapsedMilliseconds: 0); self.message = result.truncated ? NL("已达到搜索上限") : ""; self.recompute() }
@@ -116,6 +158,7 @@ extension BrowserController {
       ExplorerMenuItem(title: NL("类型"), icon: "document", children: kinds),
       ExplorerMenuItem(title: NL("修改日期"), icon: "sort", children: dates),
       ExplorerMenuItem(title: NL("大小"), icon: "document", children: sizes),
+      ExplorerMenuItem(title: NL("包含文件内容"), checked: searchFilters.searchContent, action: { set { $0.searchContent.toggle() } }),
       ExplorerMenuItem(title: tagTitle, icon: "tag", action: { [weak self] in self?.editSearchTag() }),
       ExplorerMenuItem(title: NL("清除筛选"), icon: "close", enabled: !searchFilters.isDefault, divider: true, action: { set { $0 = FileSearchFilters() } })
     ]
@@ -192,6 +235,57 @@ extension BrowserController {
 
 
 extension BrowserController {
+  func savedTabs() -> [NativeSavedTab] {
+    rememberLocationState()
+    return tabs.map { tab in
+      let state = tab.locationStates[tab.index]
+      let searchRecord = tab.searchStates[tab.index]
+      let selected = state?.savedSelectedPaths ?? (state?.requestedPaths.map { Array($0) } ?? [])
+      return NativeSavedTab(
+        history: tab.history.map(\.absoluteString),
+        index: tab.index,
+        selectedPaths: selected,
+        scrollX: Double(state?.origin.x ?? 0),
+        scrollY: Double(state?.origin.y ?? 0),
+        layout: state?.layout ?? "",
+        anchor: state?.anchor,
+        searchQuery: searchRecord?.query,
+        searchFilters: searchRecord?.filters
+      )
+    }
+  }
+
+  func restoreSession(_ windowState: NativeSavedWindow) {
+    guard let saved = windowState.tabs, !saved.isEmpty else {
+      restoreLocations(windowState.locations)
+      return
+    }
+    var restoredTabs: [BrowserTab] = []
+    for item in saved {
+      let urls = item.history.compactMap(NativeSessions.validLocation)
+      guard !urls.isEmpty else { continue }
+      let idx = max(0, min(item.index, urls.count - 1))
+      var tab = BrowserTab(history: urls, index: idx)
+      var loc = BrowserLocationState()
+      if !item.selectedPaths.isEmpty { loc.requestedPaths = Set(item.selectedPaths) }
+      loc.origin = NSPoint(x: item.scrollX, y: item.scrollY)
+      loc.layout = item.layout
+      loc.anchor = item.anchor
+      tab.locationStates[idx] = loc
+      if let q = item.searchQuery, !q.isEmpty || (item.searchFilters != nil && !FileSearchFilters(propertyList: item.searchFilters).isDefault) {
+        tab.searchStates[idx] = BrowserSearchRecord(query: q, filters: item.searchFilters ?? [:])
+      }
+      restoredTabs.append(tab)
+    }
+    guard !restoredTabs.isEmpty else {
+      restoreLocations(windowState.locations)
+      return
+    }
+    tabs = restoredTabs
+    activeTab = max(0, min(windowState.activeTab ?? 0, tabs.count - 1))
+    activateCurrentTab()
+  }
+
   func restoreLocations(_ locations: [String]) {
     var seen = Set<String>()
     let urls = [home] + locations.compactMap(NativeSessions.validLocation).filter { $0 != home }
