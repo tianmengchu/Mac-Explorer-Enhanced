@@ -1230,7 +1230,7 @@ final class EDSettingsBody: EDView {
     }
     if let browser {
       let startup = EDGroup(NL("启动位置"))
-      let destinations = [(NL("此电脑"), "computer"), (NL("个人文件夹"), "home"), (NL("自选文件夹…"), "custom")]
+      let destinations = [(NL("桌面"), "desktop"), (NL("此电脑"), "computer"), (NL("个人文件夹"), "home"), (NL("自选文件夹…"), "custom")]
       let destination = EDChoiceRow(title: NL("默认打开"), options: destinations, value: NativeStartLocation.load(browser.defaults).rawValue) { [weak self, weak browser] value in
         guard let self, let browser, let location = NativeStartLocation(rawValue: value) else { return }
         if location != .custom { browser.defaults.set(location.rawValue, forKey: NativeStartLocation.preferenceKey); self.select(0); return }

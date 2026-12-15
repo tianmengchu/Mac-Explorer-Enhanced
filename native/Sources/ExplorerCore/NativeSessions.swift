@@ -77,13 +77,18 @@ public enum NativeSessions {
 
 /// Explicit paths and saved sessions take precedence over the default landing page.
 public enum NativeStartLocation: String, Sendable {
-  case home, computer, custom
+  case desktop, home, computer, custom
   public static let preferenceKey = "startLocation"
   public static let customPathKey = "startFolderPath"
   public static func load(_ defaults: UserDefaults) -> Self {
-    defaults.string(forKey: preferenceKey).flatMap(Self.init(rawValue:)) ?? .home
+    defaults.string(forKey: preferenceKey).flatMap(Self.init(rawValue:)) ?? .desktop
   }
   public func url(home: URL, defaults: UserDefaults = .standard) -> URL {
+    if self == .desktop {
+      let desktop = home.appendingPathComponent("Desktop", isDirectory: true)
+      if (try? desktop.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { return desktop }
+      return home
+    }
     if self == .computer { return URL(string: "explorer://computer")! }
     if self == .custom, let path = defaults.string(forKey: Self.customPathKey), path.hasPrefix("/"), !path.contains("\0") {
       let folder = URL(fileURLWithPath: path, isDirectory: true)
