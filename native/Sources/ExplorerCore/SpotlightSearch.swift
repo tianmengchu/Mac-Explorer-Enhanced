@@ -8,7 +8,7 @@ public enum SpotlightSearch {
     out.reserveCapacity(text.count)
     for ch in text {
       switch ch {
-      case "\\", "\"", "'", "*":
+      case "\\", "\"", "'", "*", "?":
         out.append("\\")
         out.append(ch)
       default:
@@ -73,14 +73,15 @@ public enum SpotlightSearch {
       guard let path = MDItemCopyAttribute(item, kMDItemPath) as? String else { continue }
       if path == dirPath || !path.hasPrefix(prefix) { continue }
 
-      let url = URL(fileURLWithPath: path)
-      if filters.scope == .folder {
-        let parent = url.deletingLastPathComponent().standardizedFileURL.path
-        if parent != dirPath { continue }
-      }
+      let relative = String(path.dropFirst(prefix.count))
       if !showHidden {
-        let relative = String(path.dropFirst(prefix.count))
         if relative.split(separator: "/").contains(where: { $0.hasPrefix(".") }) { continue }
+      }
+      let displayBase = directory.standardizedFileURL
+      let url = displayBase.path == dirPath ? URL(fileURLWithPath: path) : displayBase.appendingPathComponent(relative)
+      if filters.scope == .folder {
+        let parent = URL(fileURLWithPath: path).deletingLastPathComponent().standardizedFileURL.path
+        if parent != dirPath { continue }
       }
       guard let entry = DirectoryReader.entry(at: url) else { continue }
       if !showHidden && entry.isHidden { continue }

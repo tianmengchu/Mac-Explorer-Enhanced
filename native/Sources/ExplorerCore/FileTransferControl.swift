@@ -63,9 +63,15 @@ public final class FileTransferControl: @unchecked Sendable {
   }
   public func setPaused(_ value: Bool) {
     pauseCondition.lock()
+    let resumed = paused && !value && !cancelled
     if !cancelled { paused = value }
     if !paused { pauseCondition.broadcast() }
     pauseCondition.unlock()
+    if resumed {
+      lock.lock()
+      rate = TransferRateEstimator()
+      lock.unlock()
+    }
   }
   public func waitIfPaused() throws {
     pauseCondition.lock()
@@ -84,8 +90,9 @@ public final class FileTransferControl: @unchecked Sendable {
     return decision
   }
   public func setPhase(_ phase: FileTransferPhase) {
+    guard !isCancelled else { return }
     lock.lock()
-    let changed = !cancelled && phase != currentPhase
+    let changed = phase != currentPhase
     if changed { currentPhase = phase }
     lock.unlock()
     if changed { onPhase?(phase) }
@@ -159,6 +166,9 @@ enum NativeTransferCopy {
     guard let context else { return COPYFILE_QUIT }
     let value = Unmanaged<State>.fromOpaque(context).takeUnretainedValue()
     if value.control?.isCancelled == true { return COPYFILE_QUIT }
+    if let control = value.control {
+      do { try control.waitIfPaused() } catch { return COPYFILE_QUIT }
+    }
     if what == COPYFILE_COPY_XATTR { value.control?.setPhase(.properties) }
     if stage == COPYFILE_ERR {
       value.failureCode = errno

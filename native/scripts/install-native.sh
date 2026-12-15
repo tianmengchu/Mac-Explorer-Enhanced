@@ -66,7 +66,7 @@ validate_app() {
   executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")
   actual=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
   if [[ -z "$target_version" && "$identity" == local.macexplorer.desktop ]]; then expected_executable='Mac Explorer';
-  else [[ "$identity" == local.macexplorer.native-prototype ]] || fail '应用标识不匹配；未替换任何应用。'; fi
+  else [[ "$identity" == dev.tian.mac-explorer ]] || fail '应用标识不匹配；未替换任何应用。'; fi
   [[ "$executable" == "$expected_executable" && ! -L "$app/Contents/MacOS/$executable" && "$actual" =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ && -x "$app/Contents/MacOS/$executable" ]] || fail '应用标识或执行文件不匹配；未替换任何应用。'
   [[ -z "$target_version" || "$actual" == "$target_version" ]] || fail '应用版本不匹配。'
   /usr/bin/lipo "$app/Contents/MacOS/$executable" -verify_arch arm64 || fail '原生应用架构无效。'
@@ -77,7 +77,7 @@ if [[ -e "$existing" ]]; then
   current=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$existing/Contents/Info.plist")
   current_identity=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$existing/Contents/Info.plist")
   comparison=$(awk -v a="$current" -v b="$version" 'BEGIN{split(a,x,".");split(b,y,".");for(i=1;i<=3;i++){if(x[i]+0>y[i]+0){print 1;exit}if(x[i]+0<y[i]+0){print -1;exit}}print 0}')
-  if [[ "$comparison" == 1 || ( "$comparison" == 0 && "$current_identity" == local.macexplorer.native-prototype && "$install_and_open" == 0 ) ]]; then
+  if [[ "$comparison" == 1 || ( "$comparison" == 0 && "$current_identity" == dev.tian.mac-explorer && "$install_and_open" == 0 ) ]]; then
     printf '保留当前版本 v%s。\n' "$current"
     exit 0
   fi

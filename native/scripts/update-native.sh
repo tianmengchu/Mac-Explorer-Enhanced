@@ -12,7 +12,7 @@ finish() {
   printf '%s\n' "$status" > "$result"
   if [[ "$exited" == 1 && "${MAC_EXPLORER_NATIVE_NO_OPEN:-0}" != 1 && -d "$destination" && ! -L "$destination" ]]; then
     identity=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$destination/Contents/Info.plist" 2>/dev/null || true)
-    if [[ "$identity" == local.macexplorer.native-prototype ]]; then /usr/bin/open "$destination" || printf '2\n' > "$result"; fi
+    if [[ "$identity" == dev.tian.mac-explorer ]]; then /usr/bin/open "$destination" || printf '2\n' > "$result"; fi
   fi
   exit "$status"
 }

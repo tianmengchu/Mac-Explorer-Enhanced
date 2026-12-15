@@ -343,7 +343,7 @@ extension BrowserController {
       guard let self else { return }; self.savedFolderViews = [:]; self.defaults.removeObject(forKey: "folderViews"); self.restoreView(self.directory); self.updateMode(persist: false)
     }, browser: self, initialTab: initialTab)
   }
-  func setAppearance(_ mode: String) { defaults.set(mode, forKey: "theme"); NSApp.appearance = mode == "system" ? nil : NSAppearance(named: mode == "dark" ? .darkAqua : .aqua); view.needsDisplay = true; table.reloadData(); collection.reloadData() }
+  func setAppearance(_ mode: String) { defaults.set(mode, forKey: "theme"); NSApp.appearance = mode == "system" ? nil : NSAppearance(named: mode == "dark" ? .darkAqua : .aqua); view.needsDisplay = true; table.reloadData(); collection.reloadData(); syncDualPaneAppearance() }
   func handleKey(_ event: NSEvent) -> NSEvent? {
     guard shouldHandleKeyEvent(event) else { return event }
     if event.type == .scrollWheel {

@@ -33,8 +33,10 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
   var isSecondaryPane = false
   var dualPane = false
   var dualPaneRatio: CGFloat = 0.5
+  var secondaryPaneWasFocused = false
   var secondaryBrowser: BrowserController?
   var dualPaneDivider: DualPaneDividerView?
+  let paneFocusIndicator = SurfaceView()
   weak var parentBrowser: BrowserController?
   var versionControl: NativeVersionControl?
   var systemIntegration: NativeSystemIntegration?
@@ -289,9 +291,22 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
     preferenceSnapshot = preferences()
     preferencesObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in self?.schedulePreferences() }
     placeMarker.color = ExplorerPalette.accent; placeMarker.isHidden = true
+    paneFocusIndicator.color = .clear; paneFocusIndicator.isHidden = true; view.addSubview(paneFocusIndicator)
     rebuildTabs(); rebuildSidebar(); layoutChrome(); updateMode(persist: false)
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .flagsChanged, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown]) { [weak self] event in
       guard let self else { return event }
+      if !self.isSecondaryPane, self.dualPane, event.window === self.view.window,
+         event.type == .leftMouseDown || event.type == .rightMouseDown,
+         let secondary = self.secondaryBrowser {
+        let pt = self.view.convert(event.locationInWindow, from: nil)
+        if secondary.view.frame.contains(pt) {
+          self.secondaryPaneWasFocused = true
+          self.updateDualPaneFocusHighlight()
+        } else if self.content.frame.contains(pt) {
+          self.secondaryPaneWasFocused = false
+          self.updateDualPaneFocusHighlight()
+        }
+      }
       if self.handleFileInput(self.selectionManager.HandleInputEvent(event)) { return nil }
       if event.type == .keyDown || event.type == .scrollWheel { return self.handleKey(event) }
       return event
@@ -365,27 +380,27 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
     commandTools.color = ExplorerPalette.toolbar; commandToolsScroll.documentView = commandTools; commandToolsScroll.drawsBackground = false; commandToolsScroll.hasHorizontalScroller = true; commandToolsScroll.autohidesScrollers = true; commandToolsScroll.automaticallyAdjustsContentInsets = false; commandBar.addSubview(commandToolsScroll)
     [newButton, firstDivider, sortButton, viewButton, moreButton, secondDivider, previewButton].forEach(commandBar.addSubview)
     newButton.iconColor = ExplorerPalette.commandAccent
-    newButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.newMenu(), below: self.newButton) }
+    newButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.activePaneBrowser.newMenu(), below: self.newButton) }
     let definitions: [(String, String, String, () -> Void)] = [
-      ("cut", "scissors", NL("剪切 ⌘X"), { [weak self] in self?.copySelection(cut: true) }),
-      ("copy", "copy", NL("复制 ⌘C"), { [weak self] in self?.copySelection(cut: false) }),
-      ("paste", "paste", NL("粘贴 ⌘V"), { [weak self] in self?.pasteFiles() }),
-      ("rename", "rename", NL("重命名 F2"), { [weak self] in self?.renameSelected() }),
-      ("batchRename", "rename", NL("批量重命名"), { [weak self] in self?.batchRenameSelected() }),
-      ("trash", "trash", NL("删除 ⌘⌫"), { [weak self] in self?.trashSelected() }),
-      ("airdrop", "airdrop", NL("隔空投送"), { [weak self] in self?.sendAirDrop() }),
-      ("terminal", "terminal", NL("在终端中打开"), { [weak self] in self?.openTerminal() }),
-      ("undo", "undo", NL("撤销"), { [weak self] in self?.undoFiles() }),
-      ("refresh", "refresh", NL("刷新"), { [weak self] in self?.executeAction("refresh") }),
+      ("cut", "scissors", NL("剪切 ⌘X"), { [weak self] in self?.activePaneBrowser.copySelection(cut: true) }),
+      ("copy", "copy", NL("复制 ⌘C"), { [weak self] in self?.activePaneBrowser.copySelection(cut: false) }),
+      ("paste", "paste", NL("粘贴 ⌘V"), { [weak self] in self?.activePaneBrowser.pasteFiles() }),
+      ("rename", "rename", NL("重命名 F2"), { [weak self] in self?.activePaneBrowser.renameSelected() }),
+      ("batchRename", "rename", NL("批量重命名"), { [weak self] in self?.activePaneBrowser.batchRenameSelected() }),
+      ("trash", "trash", NL("删除 ⌘⌫"), { [weak self] in self?.activePaneBrowser.trashSelected() }),
+      ("airdrop", "airdrop", NL("隔空投送"), { [weak self] in self?.activePaneBrowser.sendAirDrop() }),
+      ("terminal", "terminal", NL("在终端中打开"), { [weak self] in self?.activePaneBrowser.openTerminal() }),
+      ("undo", "undo", NL("撤销"), { [weak self] in self?.activePaneBrowser.undoFiles() }),
+      ("refresh", "refresh", NL("刷新"), { [weak self] in self?.activePaneBrowser.executeAction("refresh") }),
     ]
     for (key, icon, tip, action) in definitions {
       let control = ExplorerButton(icon: icon, action: action); control.toolTip = tip; commands[key] = control; commandTools.addSubview(control)
       if ["cut", "copy", "rename", "batchRename"].contains(key) { control.iconColor = ExplorerPalette.commandAccent }
     }
     firstDivider.color = ExplorerPalette.border; secondDivider.color = ExplorerPalette.border
-    sortButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.sortMenu(), below: self.sortButton) }
-    viewButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.viewMenu(), below: self.viewButton) }
-    moreButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.moreMenu(), below: self.moreButton) }
+    sortButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.activePaneBrowser.sortMenu(), below: self.sortButton) }
+    viewButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.activePaneBrowser.viewMenu(), below: self.viewButton) }
+    moreButton.onPress = { [weak self] in guard let self else { return }; ExplorerMenu.present(self.activePaneBrowser.moreMenu(), below: self.moreButton) }
     previewButton.onPress = { [weak self] in self?.togglePane("preview") }
   }
   @discardableResult
@@ -496,6 +511,13 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
       secondaryBrowser?.view.isHidden = true
     }
     content.frame = NSRect(x: sidebarWidth, y: bodyTop + errorHeight, width: primaryBodyWidth, height: bodyHeight - errorHeight)
+    if isSecondaryPane {
+      paneFocusIndicator.frame = NSRect(x: 0, y: 0, width: width, height: 2)
+    } else if dualPane && secondaryBrowser?.view.isHidden == false {
+      paneFocusIndicator.frame = NSRect(x: sidebarWidth, y: bodyTop, width: primaryBodyWidth, height: 2)
+    } else {
+      paneFocusIndicator.isHidden = true
+    }
     errorBar.frame = NSRect(x: sidebarWidth, y: bodyTop, width: primaryBodyWidth, height: errorHeight); errorBar.isHidden = errorHeight == 0
     errorLabel.frame = NSRect(x: 16, y: 9, width: max(0, errorBar.bounds.width - (privacySettings.isHidden ? 110 : 150)), height: 18)
     errorClose.frame = NSRect(x: errorBar.bounds.width - 35, y: 4, width: 27, height: 27)
@@ -1195,6 +1217,9 @@ final class BrowserController: NSViewController, NSMenuItemValidation, NSTableVi
   var deletionNetworkLocation: ((URL) -> Bool?)? {
     didSet { selectedNetworkRows = networkRows(in: selectedRows); updateHiddenNetwork() }
   }
+#if EXPLORER_DELETION_TESTS
+  var prepareDeletionItems: @Sendable ([URL]) throws -> [PreparedDeletion] = { try PreparedDeletion.prepare($0) }
+#endif
   var reconnectServer: (String) async throws -> URL? = { try await NativeNetwork.shared.connection($0) }
   deinit { paneReadTask?.cancel(); vcsTask?.cancel(); reconnectTask?.cancel(); groupingTimer?.invalidate(); vcsTimer?.invalidate(); if let focusObserver { NotificationCenter.default.removeObserver(focusObserver) }; preferencesWork?.cancel(); if let preferencesObserver { NotificationCenter.default.removeObserver(preferencesObserver) }; loadTask?.cancel(); queryTask?.cancel(); searchTask?.cancel(); automaticRead?.cancel(); refreshWork?.cancel(); if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }; if let paletteObserver { NotificationCenter.default.removeObserver(paletteObserver) }; if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) } }
 }

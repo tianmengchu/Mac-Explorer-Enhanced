@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix='explorer-native-install-checks-') as te
     fixture_binary = folder / 'fixture-binary'
     run(['/usr/bin/clang', '-arch', 'arm64', '-x', 'c', '-', '-o', str(fixture_binary)], input='int main(void) { return 0; }\n')
 
-    def make_app(version, identity='local.macexplorer.native-prototype'):
+    def make_app(version, identity='dev.tian.mac-explorer'):
         directory = folder / ('source-' + version + '-' + str(len(list(folder.iterdir()))))
         app = directory / 'Mac Explorer.app'
         (app / 'Contents/MacOS').mkdir(parents=True)
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix='explorer-native-install-checks-') as te
         run(['/usr/bin/codesign', '--force', '--sign', '-', str(app)])
         return app
 
-    def prepared(version, identity='local.macexplorer.native-prototype', unsafe=False):
+    def prepared(version, identity='dev.tian.mac-explorer', unsafe=False):
         source = make_app(version, identity)
         directory = source.parent / 'prepared'
         directory.mkdir()
@@ -186,7 +186,7 @@ with tempfile.TemporaryDirectory(prefix='explorer-native-install-checks-') as te
     assert plistlib.loads((destination / 'Contents/Info.plist').read_bytes())['CFBundleIdentifier'] == 'local.macexplorer.desktop'
     run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(destination)])
     install_package(same_version)
-    assert plistlib.loads((destination / 'Contents/Info.plist').read_bytes())['CFBundleIdentifier'] == 'local.macexplorer.native-prototype'
+    assert plistlib.loads((destination / 'Contents/Info.plist').read_bytes())['CFBundleIdentifier'] == 'dev.tian.mac-explorer'
     assert preferences.read_bytes() == saved_preferences
     # Existing public environment variable names still work.
     compat_env = dict(os.environ, MAC_EXPLORER_PREPARED_UPDATE=str(prepared('1.1.1')), MAC_EXPLORER_INSTALL_DIR=str(install), MAC_EXPLORER_NO_OPEN='1', MAC_EXPLORER_ALLOW_UNNOTARIZED='1')

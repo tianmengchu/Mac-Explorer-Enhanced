@@ -18,7 +18,9 @@ extension BrowserController {
   }
   func adopt(_ tab: BrowserTab) {
     guard !tab.history.isEmpty, tab.history.indices.contains(tab.index) else { return }
-    tabs = [tab]; activeTab = 0; prepareLocationState(tab.locationStates[tab.index] ?? BrowserLocationState()); restoreView(tab.directory, touch: true)
+    tabs = [tab]; activeTab = 0
+    if isViewLoaded { activateCurrentTab() }
+    else { prepareLocationState(tab.locationStates[tab.index] ?? BrowserLocationState()); restoreView(tab.directory, touch: true) }
   }
   func openTab(at url: URL) {
     if let desktop { desktop.openFolder(url); return }
@@ -46,7 +48,10 @@ extension BrowserController {
   }
   func closeTab(at index: Int) {
     guard tabs.indices.contains(index) else { return }
-    if tabs.count == 1 { view.window?.close(); return }
+    if tabs.count == 1 {
+      if isSecondaryPane { parentBrowser?.setDualPane(false); return }
+      view.window?.close(); return
+    }
     let wasActive = index == activeTab
     rememberLocationState()
     tabs.remove(at: index)
@@ -96,18 +101,24 @@ extension BrowserController {
   func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
   func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! { previewURLs[index] }
 
+  func clearActiveSearch() {
+    let cur = tabs[activeTab].index
+    if tabs[activeTab].searchStates[cur] != nil {
+      if cur > 0, tabs[activeTab].searchStates[cur - 1] == nil, sameLocation(tabs[activeTab].history[cur - 1], directory) {
+        travelHistory(-1)
+        return
+      }
+      tabs[activeTab].searchStates.removeValue(forKey: cur)
+    }
+    searchActive = false
+    reload()
+  }
+
   func performSearch(recordHistory: Bool = true) {
     if !directory.isFileURL { specialView.filter(search.stringValue); return }
     let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty || !searchFilters.isDefault else {
-      if searchActive {
-        let cur = tabs[activeTab].index
-        if tabs[activeTab].searchStates[cur] != nil, cur > 0, tabs[activeTab].searchStates[cur - 1] == nil, sameLocation(tabs[activeTab].history[cur - 1], directory) {
-          travelHistory(-1); return
-        }
-        tabs[activeTab].searchStates.removeValue(forKey: cur)
-      }
-      searchActive = false; reload(); return
+      clearActiveSearch(); return
     }
     let record = BrowserSearchRecord(query: query, filters: searchFilters.propertyList)
     if recordHistory {
@@ -255,11 +266,7 @@ extension BrowserController {
     }
   }
 
-  func restoreSession(_ windowState: NativeSavedWindow) {
-    guard let saved = windowState.tabs, !saved.isEmpty else {
-      restoreLocations(windowState.locations)
-      return
-    }
+  func restoreSavedTabs(_ saved: [NativeSavedTab], activeIndex: Int) {
     var restoredTabs: [BrowserTab] = []
     for item in saved {
       let urls = item.history.compactMap(NativeSessions.validLocation)
@@ -277,13 +284,23 @@ extension BrowserController {
       }
       restoredTabs.append(tab)
     }
-    guard !restoredTabs.isEmpty else {
-      restoreLocations(windowState.locations)
-      return
-    }
+    guard !restoredTabs.isEmpty else { return }
     tabs = restoredTabs
-    activeTab = max(0, min(windowState.activeTab ?? 0, tabs.count - 1))
+    activeTab = max(0, min(activeIndex, tabs.count - 1))
     activateCurrentTab()
+  }
+
+  func restoreSession(_ windowState: NativeSavedWindow) {
+    if let saved = windowState.tabs, !saved.isEmpty {
+      restoreSavedTabs(saved, activeIndex: windowState.activeTab ?? 0)
+    } else {
+      restoreLocations(windowState.locations)
+    }
+    if windowState.dualPane == true, !isSecondaryPane, desktop == nil {
+      let ratio = windowState.dualPaneRatio.map { CGFloat($0) }
+      let initialSecondary = windowState.secondaryTabs?.first?.history.first.flatMap(NativeSessions.validLocation)
+      setDualPane(true, initialURL: initialSecondary, savedTabs: windowState.secondaryTabs, savedActiveTab: windowState.secondaryActiveTab, ratio: ratio)
+    }
   }
 
   func restoreLocations(_ locations: [String]) {

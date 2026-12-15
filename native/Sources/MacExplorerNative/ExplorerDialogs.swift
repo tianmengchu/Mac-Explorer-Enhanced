@@ -132,6 +132,14 @@ enum ExplorerDialogs {
     if rename != nil || onApplyAttributes != nil { dialog.surface.primary.title = NL("保存"); dialog.surface.primary.isEnabled = false }
     dialog.onSubmit = { [weak dialog, weak body] in
       guard let dialog, let body else { return }
+      if let invalidMessage = body.validatePermissionsInput() {
+        let alert = NSAlert()
+        alert.messageText = NL("无效的权限值")
+        alert.informativeText = invalidMessage
+        alert.addButton(withTitle: NL("确定"))
+        alert.runModal()
+        return
+      }
       let value = body.name.stringValue
       let attrs = body.pendingAttributeChanges()
       dialog.close()
@@ -989,6 +997,15 @@ private final class EDPropertiesBody: EDView {
       }
     }
     select(0)
+  }
+  func validatePermissionsInput() -> String? {
+    guard let raw = posixField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
+          !raw.isEmpty, raw != initialPosix else { return nil }
+    guard raw.count >= 3, raw.count <= 4, raw.allSatisfy({ $0 >= "0" && $0 <= "7" }),
+          let parsed = UInt16(raw, radix: 8), parsed <= 0o7777 else {
+      return NL("请输入 3 到 4 位八进制数字（0–7），例如 644 或 755。")
+    }
+    return nil
   }
   func pendingAttributeChanges() -> (hidden: Bool?, locked: Bool?, posixMode: UInt16?) {
     let h = (editedHidden != nil && editedHidden != initialHidden) ? editedHidden : nil

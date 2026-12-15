@@ -23,8 +23,13 @@ public struct NativeSavedWindow: Codable, Sendable {
   public let frame: String
   public let activeTab: Int?
   public let tabs: [NativeSavedTab]?
-  public init(locations: [String], frame: String, activeTab: Int? = nil, tabs: [NativeSavedTab]? = nil) {
+  public let dualPane: Bool?
+  public let dualPaneRatio: Double?
+  public let secondaryActiveTab: Int?
+  public let secondaryTabs: [NativeSavedTab]?
+  public init(locations: [String], frame: String, activeTab: Int? = nil, tabs: [NativeSavedTab]? = nil, dualPane: Bool? = nil, dualPaneRatio: Double? = nil, secondaryActiveTab: Int? = nil, secondaryTabs: [NativeSavedTab]? = nil) {
     self.locations = locations; self.frame = frame; self.activeTab = activeTab; self.tabs = tabs
+    self.dualPane = dualPane; self.dualPaneRatio = dualPaneRatio; self.secondaryActiveTab = secondaryActiveTab; self.secondaryTabs = secondaryTabs
   }
 }
 public enum NativeSessions {
@@ -35,11 +40,9 @@ public enum NativeSessions {
     if url.scheme == "explorer", ["computer", "trash", "airdrop", "network"].contains(url.host ?? ""), url.query == nil, url.fragment == nil { return url }
     return nil
   }
-  private static func sanitize(_ window: NativeSavedWindow) -> NativeSavedWindow {
-    let locs = Array(window.locations.filter { validLocation($0) != nil }.prefix(100))
-    let frame = String(window.frame.prefix(512))
-    let cleanTabs: [NativeSavedTab]? = window.tabs.map { list in
-      list.prefix(100).compactMap { tab -> NativeSavedTab? in
+  private static func sanitizeTabs(_ list: [NativeSavedTab]?) -> [NativeSavedTab]? {
+    let cleaned: [NativeSavedTab]? = list.map { items in
+      items.prefix(100).compactMap { tab -> NativeSavedTab? in
         let validHistory = Array(tab.history.filter { validLocation($0) != nil }.prefix(64))
         guard !validHistory.isEmpty else { return nil }
         let idx = max(0, min(tab.index, validHistory.count - 1))
@@ -49,8 +52,17 @@ public enum NativeSessions {
         return NativeSavedTab(history: validHistory, index: idx, selectedPaths: paths, scrollX: x, scrollY: y, layout: String(tab.layout.prefix(128)), anchor: tab.anchor.map { String($0.prefix(4096)) }, searchQuery: tab.searchQuery.map { String($0.prefix(1024)) }, searchFilters: tab.searchFilters)
       }
     }
+    return cleaned?.isEmpty == false ? cleaned : nil
+  }
+  private static func sanitize(_ window: NativeSavedWindow) -> NativeSavedWindow {
+    let locs = Array(window.locations.filter { validLocation($0) != nil }.prefix(100))
+    let frame = String(window.frame.prefix(512))
+    let cleanTabs = sanitizeTabs(window.tabs)
     let validActive = window.activeTab.map { max(0, min($0, max(0, (cleanTabs?.count ?? locs.count) - 1))) }
-    return NativeSavedWindow(locations: locs, frame: frame, activeTab: validActive, tabs: cleanTabs?.isEmpty == false ? cleanTabs : nil)
+    let cleanSecondary = sanitizeTabs(window.secondaryTabs)
+    let validSecondaryActive = window.secondaryActiveTab.map { max(0, min($0, max(0, (cleanSecondary?.count ?? 1) - 1))) }
+    let validRatio = window.dualPaneRatio.flatMap { ($0.isFinite && $0 >= 0.25 && $0 <= 0.75) ? $0 : nil }
+    return NativeSavedWindow(locations: locs, frame: frame, activeTab: validActive, tabs: cleanTabs, dualPane: window.dualPane, dualPaneRatio: validRatio, secondaryActiveTab: validSecondaryActive, secondaryTabs: cleanSecondary)
   }
   public static func load(_ defaults: UserDefaults) -> [NativeSavedWindow] {
     guard let data = defaults.data(forKey: "nativeWindows"), data.count <= 4 * 1024 * 1024, let windows = try? JSONDecoder().decode([NativeSavedWindow].self, from: data) else { return [] }

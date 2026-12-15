@@ -20,7 +20,7 @@ if app.name != 'Mac Explorer.app' or args.app.is_symlink():
 with (app / 'Contents/Info.plist').open('rb') as handle:
     info = plistlib.load(handle)
 version = info.get('CFBundleShortVersionString', '')
-if info.get('CFBundleIdentifier') != 'local.macexplorer.native-prototype' or info.get('CFBundleExecutable') != 'MacExplorerNative' or not re.fullmatch(r'[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}', version):
+if info.get('CFBundleIdentifier') != 'dev.tian.mac-explorer' or info.get('CFBundleExecutable') != 'MacExplorerNative' or not re.fullmatch(r'[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}', version):
     raise SystemExit('Expected the independent Native bundle with a stable version.')
 if any(item.is_symlink() for item in app.rglob('*')):
     raise SystemExit('Native update archives must not contain symlinks.')
@@ -49,7 +49,11 @@ try:
         subprocess.run(['/usr/bin/hdiutil', 'verify', str(image)], check=True)
         sums = []
         for artifact in [archive, image]:
-            digest = hashlib.file_digest(artifact.open('rb'), 'sha256').hexdigest()
+            hasher = hashlib.sha256()
+            with artifact.open('rb') as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                    hasher.update(chunk)
+            digest = hasher.hexdigest()
             sums.append(f'{digest}  {artifact.name}\n')
         (output / 'SHA256SUMS-native.txt').write_text(''.join(sums))
         shutil.copy2(root / 'scripts' / 'install-native.sh', output / 'install-native.sh')

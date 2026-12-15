@@ -118,11 +118,20 @@ public enum FilePropertiesWriter {
     if let expectedIdentity, identity(before) != expectedIdentity {
       throw NSError(domain: "MacExplorer.Properties", code: 1, userInfo: [NSLocalizedDescriptionKey: NL("目标文件已变更，已取消属性修改。")])
     }
+    if (before.st_mode & S_IFMT) == S_IFLNK && (request.posixMode != nil || request.locked != nil) {
+      throw NSError(domain: "MacExplorer.Properties", code: 4, userInfo: [NSLocalizedDescriptionKey: NL("符号链接不支持修改权限或锁定状态。")])
+    }
 
     // Unlock first if requested so subsequent chmod/hidden writes succeed.
     if request.locked == false {
       var rv = URLResourceValues(); rv.isUserImmutable = false
       try targetURL.setResourceValues(rv)
+      if request.posixMode == nil, path.withCString({ Darwin.access($0, W_OK) != 0 }) {
+        let writableMode = mode_t((before.st_mode & 0o7777) | 0o200)
+        guard path.withCString({ Darwin.chmod($0, writableMode) }) == 0 else {
+          throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: path])
+        }
+      }
     }
 
     if let mode = request.posixMode {

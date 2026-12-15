@@ -436,7 +436,11 @@ public enum FileActions {
               transfers.append(contentsOf: nested.transfers)
               if move && nested.errors.isEmpty && hooks.control?.isCancelled != true {
                 let remaining = (try? FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil, options: [])) ?? []
-                if remaining.isEmpty { try? FileManager.default.removeItem(at: input) }
+                if remaining.isEmpty {
+                  let removed = trash([input], testTrash: testTrash)
+                  changes.append(contentsOf: removed.changes)
+                  errors.append(contentsOf: removed.errors)
+                }
               }
             } catch {
               errors.append("\(input.path): \(error.localizedDescription)")

@@ -130,9 +130,6 @@ extension BrowserController {
       if self.filePasteboard.changeCount == version { self.writeClipboard() }
     })
   }
-#if EXPLORER_DELETION_TESTS
-  var prepareDeletionItems: @Sendable ([URL]) throws -> [PreparedDeletion] = PreparedDeletion.prepare
-#endif
   func networkRows(in rows: IndexSet) -> IndexSet {
     guard !rows.isEmpty else { return [] }
     let networkLocation = deletionNetworkLocation ?? NativeFileFailure.networkLocationSnapshot()

@@ -6,11 +6,12 @@ import subprocess
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
+build_command = ["swift", "build", "--package-path", str(root), "-c", "release"]
+if "--build-system" in subprocess.check_output(["swift", "build", "--help"], text=True):
+    build_command += ["--build-system", "native"]
 for target in ["ExplorerCore", "SMBTransport"]:
-    subprocess.run(["swift", "build", "--package-path", str(root), "-c", "release", "--target", target], check=True)
-build = pathlib.Path(subprocess.check_output([
-    "swift", "build", "--package-path", str(root), "-c", "release", "--show-bin-path",
-], text=True).strip())
+    subprocess.run(build_command + ["--target", target], check=True)
+build = pathlib.Path(subprocess.check_output(build_command + ["--show-bin-path"], text=True).strip())
 output = root / "output" / "desktop-checks"
 output.mkdir(parents=True, exist_ok=True)
 report = output / "report.json"

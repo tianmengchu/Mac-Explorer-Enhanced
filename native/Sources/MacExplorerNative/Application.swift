@@ -108,7 +108,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
       }
       return event
     }
-    if smoke == nil && comparison == nil { NativeUpdateCoordinator.current().startAutomaticChecks() }
+    if smoke == nil && comparison == nil && defaults.bool(forKey: "enableUpstreamUpdateChecks") { NativeUpdateCoordinator.current().startAutomaticChecks() }
     if smoke == nil && comparison == nil { browser.reconnectSavedServers() }
     makeMenus()
     window.makeKeyAndOrderFront(nil)
@@ -295,11 +295,24 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let installingUpdate = updateInstaller != nil
     do {
-      guard systemIntegration?.desktop.isBusy != true, !browserWindows.contains(where: { ($0.contentViewController as? BrowserController)?.busy == true }) else { throw NativeUpdateValidation.failure("文件操作正在进行中") }
+      guard systemIntegration?.desktop.isBusy != true, !browserWindows.contains(where: {
+        guard let c = $0.contentViewController as? BrowserController else { return false }
+        return c.busy || c.secondaryBrowser?.busy == true
+      }) else { throw NativeUpdateValidation.failure("文件操作正在进行中") }
       if let defaults = sessionDefaults {
         let states = installingUpdate || (preserveWindowsOnExit ?? (defaults.object(forKey: NativeSessions.restoreAfterQuitKey) as? Bool ?? false)) ? browserWindows.compactMap { owner -> NativeSavedWindow? in
           guard let controller = owner.contentViewController as? BrowserController else { return nil }
-          return NativeSavedWindow(locations: controller.tabs.map { $0.directory.absoluteString }, frame: NSStringFromRect(owner.frame), activeTab: controller.activeTab, tabs: controller.savedTabs())
+          let secondaryTabs = controller.dualPane ? controller.secondaryBrowser?.savedTabs() : nil
+          return NativeSavedWindow(
+            locations: controller.tabs.map { $0.directory.absoluteString },
+            frame: NSStringFromRect(owner.frame),
+            activeTab: controller.activeTab,
+            tabs: controller.savedTabs(),
+            dualPane: controller.dualPane ? true : nil,
+            dualPaneRatio: controller.dualPane ? Double(controller.dualPaneRatio) : nil,
+            secondaryActiveTab: controller.dualPane ? controller.secondaryBrowser?.activeTab : nil,
+            secondaryTabs: secondaryTabs
+          )
         } : []
         try NativeSessions.save(states, to: defaults)
         guard defaults.synchronize() else { throw NativeUpdateValidation.failure("无法保存窗口状态。") }
@@ -440,7 +453,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
   }
   @objc func closeCurrentWindow() {
     guard let owner = NSApp.keyWindow, canClose(owner) else { return }
-    if let controller = owner.contentViewController as? BrowserController { controller.closeTab() }
+    if let controller = owner.contentViewController as? BrowserController { controller.activePaneBrowser.closeTab() }
     else { owner.performClose(nil) }
   }
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

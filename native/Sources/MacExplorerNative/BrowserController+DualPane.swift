@@ -51,8 +51,31 @@ final class DualPaneDividerView: NSView {
 
 extension BrowserController {
   var isPrimaryOwningFocus: Bool {
-    guard dualPane, let secondary = secondaryBrowser, let responder = view.window?.firstResponder as? NSView else { return true }
-    return !responder.isDescendant(of: secondary.view)
+    guard dualPane, let secondary = secondaryBrowser else { return true }
+    if let responder = view.window?.firstResponder as? NSView {
+      if responder.isDescendant(of: secondary.view) { return false }
+      if responder.isDescendant(of: content) { return true }
+    }
+    return !secondaryPaneWasFocused
+  }
+
+  var activePaneBrowser: BrowserController {
+    if isSecondaryPane { return self }
+    if dualPane, let secondary = secondaryBrowser, !isPrimaryOwningFocus { return secondary }
+    return self
+  }
+
+  func updateDualPaneFocusHighlight() {
+    let root = isSecondaryPane ? (parentBrowser ?? self) : self
+    guard root.dualPane, let secondary = root.secondaryBrowser else {
+      root.paneFocusIndicator.isHidden = true
+      return
+    }
+    let primaryFocused = root.isPrimaryOwningFocus
+    root.paneFocusIndicator.isHidden = false
+    root.paneFocusIndicator.color = primaryFocused ? ExplorerPalette.accent : .clear
+    secondary.paneFocusIndicator.isHidden = false
+    secondary.paneFocusIndicator.color = primaryFocused ? .clear : ExplorerPalette.accent
   }
 
   func toggleDualPane(initialURL: URL? = nil) {
@@ -63,13 +86,24 @@ extension BrowserController {
     setDualPane(!dualPane, initialURL: initialURL)
   }
 
-  func setDualPane(_ enabled: Bool, initialURL: URL? = nil) {
+  func setDualPane(_ enabled: Bool, initialURL: URL? = nil, savedTabs: [NativeSavedTab]? = nil, savedActiveTab: Int? = nil, ratio: CGFloat? = nil) {
     guard !isSecondaryPane, desktop == nil else { return }
-    if enabled == dualPane { return }
+    if let ratio, ratio >= 0.25 && ratio <= 0.75 {
+      dualPaneRatio = ratio
+    } else {
+      let savedRatio = defaults.double(forKey: "dualPaneRatio")
+      if savedRatio >= 0.25 && savedRatio <= 0.75 { dualPaneRatio = CGFloat(savedRatio) }
+    }
+    if enabled == dualPane {
+      if enabled, let secondary = secondaryBrowser, let savedTabs, !savedTabs.isEmpty {
+        secondary.restoreSavedTabs(savedTabs, activeIndex: savedActiveTab ?? 0)
+      }
+      layoutChrome()
+      return
+    }
     dualPane = enabled
+    secondaryPaneWasFocused = false
     defaults.set(enabled, forKey: "dualPane")
-    let savedRatio = defaults.double(forKey: "dualPaneRatio")
-    if savedRatio >= 0.25 && savedRatio <= 0.75 { dualPaneRatio = CGFloat(savedRatio) }
 
     if enabled {
       let target = initialURL ?? directory
@@ -81,6 +115,8 @@ extension BrowserController {
       secondary.systemIntegration = systemIntegration
       secondary.testTrashDirectory = testTrashDirectory
       secondary.filePasteboard = filePasteboard
+      secondary.onDetachTab = onDetachTab
+      secondary.onLanguageChange = onLanguageChange
       secondary.navigationPane = false
       secondary.paneMode = ""
 
@@ -91,9 +127,9 @@ extension BrowserController {
         let sidebarWidth: CGFloat = self.navigationPane ? (width <= 900 ? 175 : width <= 1100 ? 185 : 208) : 0
         let paneWidth: CGFloat = self.paneMode.isEmpty ? 0 : (width <= 900 ? 242 : 276)
         let available = max(1, width - sidebarWidth - paneWidth - 6)
-        let ratio = max(0.25, min(0.75, (xInParent - sidebarWidth) / available))
-        self.dualPaneRatio = ratio
-        self.defaults.set(Double(ratio), forKey: "dualPaneRatio")
+        let nextRatio = max(0.25, min(0.75, (xInParent - sidebarWidth) / available))
+        self.dualPaneRatio = nextRatio
+        self.defaults.set(Double(nextRatio), forKey: "dualPaneRatio")
         self.layoutChrome()
       }
 
@@ -102,8 +138,13 @@ extension BrowserController {
       view.addSubview(secondary.view)
       secondaryBrowser = secondary
       dualPaneDivider = divider
+      if let savedTabs, !savedTabs.isEmpty {
+        secondary.restoreSavedTabs(savedTabs, activeIndex: savedActiveTab ?? 0)
+      }
       layoutChrome()
+      secondaryPaneWasFocused = true
       secondary.focusFileView()
+      updateDualPaneFocusHighlight()
     } else {
       secondaryBrowser?.stopObserving()
       secondaryBrowser?.view.removeFromSuperview()
@@ -111,13 +152,30 @@ extension BrowserController {
       secondaryBrowser = nil
       dualPaneDivider?.removeFromSuperview()
       dualPaneDivider = nil
+      paneFocusIndicator.isHidden = true
       layoutChrome()
       focusFileView()
     }
   }
 
+  func syncDualPaneAppearance() {
+    dualPaneDivider?.needsDisplay = true
+    if let secondary = secondaryBrowser {
+      secondary.view.needsDisplay = true
+      secondary.table.reloadData()
+      secondary.collection.reloadData()
+    }
+    updateDualPaneFocusHighlight()
+  }
+
   func focusFileView() {
+    if isSecondaryPane {
+      parentBrowser?.secondaryPaneWasFocused = true
+    } else {
+      secondaryPaneWasFocused = false
+    }
     view.window?.makeFirstResponder(mode == .details ? table : collection)
+    updateDualPaneFocusHighlight()
   }
 
   func switchDualPaneFocus() {
@@ -140,7 +198,13 @@ extension BrowserController {
       return responder.isDescendant(of: view)
     }
     if dualPane, let secondary = secondaryBrowser, let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: secondary.view) {
+      secondaryPaneWasFocused = true
+      updateDualPaneFocusHighlight()
       return false
+    }
+    if dualPane {
+      secondaryPaneWasFocused = false
+      updateDualPaneFocusHighlight()
     }
     return true
   }
