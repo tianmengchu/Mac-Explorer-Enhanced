@@ -1,13 +1,14 @@
 <div align="center">
   <img src="design/icon-selected-mirrored.png" width="88" alt="Mac Explorer icon">
-  <h1>Mac Explorer</h1>
+  <h1>Mac Explorer Enhanced</h1>
   <p><a href="README.md">简体中文</a> &nbsp;·&nbsp; <a href="README.zh-TW.md">繁體中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
-  <h3>Familiar workflows. A Mac experience.</h3>
+  <h3>Enhanced fork of <a href="https://github.com/qixiaoyu27/Mac-Explorer">qixiaoyu27/Mac-Explorer</a></h3>
   <p>A native macOS file manager that brings familiar Windows file management habits to your Mac.<br>From work documents to personal photos, built for the files you work with every day.</p>
   <p>
-    <a href="#download-and-install"><strong>Quick install</strong></a> &nbsp;·&nbsp;
+    <a href="#upstream-source-and-modifications"><strong>Attribution & Changes</strong></a> &nbsp;·&nbsp;
+    <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
     <a href="#everyday-essentials-within-reach">Features</a> &nbsp;·&nbsp;
-    <a href="https://github.com/qixiaoyu27/Mac-Explorer/releases">Release notes</a>
+    <a href="https://github.com/qixiaoyu27/Mac-Explorer">Upstream Repo</a>
   </p>
   <p>
     <img src="https://img.shields.io/badge/platform-macOS%2013%2B-007ec6" alt="macOS 13+">
@@ -20,54 +21,29 @@
 
 <br>
 
-![Mac Explorer interface preview](docs/images/explorer-light-0.1.53.png)
+## Upstream Source and Modifications
 
-<p align="center"><sub>This screenshot shows an early version. The current interface may differ.</sub></p>
+> **Upstream Attribution**: This project is an enhanced fork of **[qixiaoyu27/Mac-Explorer](https://github.com/qixiaoyu27/Mac-Explorer)** (`v1.12.0`, licensed under AGPL-3.0) by [@qixiaoyu27](https://github.com/qixiaoyu27). In accordance with [AGPL-3.0](LICENSE), this fork remains open-source under AGPL-3.0 with original copyright notices preserved.
 
-Switching to a Mac brings plenty of new things to enjoy, along with habits you already rely on: finding files in a folder tree, pasting a path to jump straight to a destination, or cutting and pasting between folders. Mac Explorer keeps those habits within reach so you can focus on what you are doing.
+**Key Modifications (2026-12-14 – 2026-12-15):**
+- **Dual-pane split view**: Toggle via View menu or `⌘⌥2` / `⌃⇧D`, draggable divider with persisted ratio, `F6` pane switching, active-pane accent indicator, toolbar/menu routing to the active pane, and dual-pane session restore.
+- **Spotlight-accelerated search & content search**: Uses macOS Spotlight (`MDQuery`) for fast local searches with optional file-content matching (automatic recursive fallback for network/unindexed paths) and full search history integration per tab.
+- **Full session restore**: Restores active tab, per-tab navigation history, selection, scroll position, search state, and dual-pane layout on restart.
+- **Transfer pause/ETA & reversible directory merge**: Pause/resume mid-copy (including single large files), remaining-time ETA, and safe directory merge with reversible trash-based undo.
+- **Writable file properties**: Edit hidden flag, read-only/lock state (handles both `uchg` and `0444` modes), and octal POSIX permissions with identity checks, symlink protection, and input validation.
+- **Default workflow tweaks**: `Backspace` navigates back in history (`Alt+↑` goes up), Forward `Delete` moves to Trash, and Desktop is added as the default startup folder.
+- **Engineering cleanup**: Independent Bundle ID (`dev.tian.mac-explorer`), stripped 24 validation check files from release binaries (bundle reduced from 9.2 MB to 6.5 MB), removed legacy Electron code, split `BrowserController.swift` into modular files, and completed English/Traditional Chinese localizations.
 
-Whether you are sorting a week's downloads, choosing travel photos, or switching between projects, you can start with familiar workflows and gradually make the views, toolbar, and keyboard shortcuts your own.
+## Build from source
 
-<table>
-  <tr>
-    <td align="center" width="112"><a href="https://llm.ching-jade.com/home"><img src="docs/images/qingyu-api-logo.png" width="72" alt="Qingyu API"></a></td>
-    <td>
-      <strong>Qingyu API</strong><br>
-      This is our own AI API gateway. Get more calls for less, and feel free to compare our prices with other providers. Write code, run scripts, or get through your daily work without sweating the bill.<br>
-      <a href="https://llm.ching-jade.com/home"><strong>Just curious? Come take a look at the prices.</strong></a>
-    </td>
-  </tr>
-</table>
-
-## Download and install
-
-Open Terminal and run:
+Requires macOS 13+, Xcode Command Line Tools, and Python 3:
 
 ```sh
-mac_explorer_installer=$(curl -fsSL https://raw.githubusercontent.com/qixiaoyu27/Mac-Explorer/refs/heads/main/native/scripts/install-native.sh) && /bin/bash -c "$mac_explorer_installer" -- --install-and-open
+python3 -I native/scripts/build.py
+ditto "native/output/Mac Explorer.app" "/Applications/Mac Explorer.app"
 ```
 
-Terminal will tell you that Mac Explorer is not notarized by Apple. Type `y` and press Return to verify the download, remove the download quarantine marker from this copy of Mac Explorer, and open it automatically. Run the same command to reinstall if the installed version is current but won’t open. Quit Mac Explorer before updating. The installer preserves your personal files and preferences.
-
-<sub>Supports macOS 13 or later on Apple Silicon (M series).</sub>
-
-<details>
-<summary>Install manually with a DMG</summary>
-
-1. Visit the [download page](https://github.com/qixiaoyu27/Mac-Explorer/releases/latest) and choose the **DMG** installer.
-2. Open the DMG and drag **Mac Explorer** into **Applications**. Quit the previous version before updating.
-3. Open the app. If macOS blocks it because it is not notarized, verify the download source and allow it in System Settings → Privacy & Security.
-
-</details>
-
-<details>
-<summary>Upgrade from an earlier version</summary>
-
-To upgrade from an earlier Electron version, run the command above. The old in-app updater cannot complete this migration automatically.
-
-Your personal files are unaffected. Preferences such as appearance, keyboard shortcuts, and window sessions need to be set up again. You can import your favorites again through Settings → General → Import Favorites from Finder.
-
-</details>
+<sub>Supports macOS 13 or later on Apple Silicon. For original upstream builds, visit [qixiaoyu27/Mac-Explorer Releases](https://github.com/qixiaoyu27/Mac-Explorer/releases).</sub>
 
 ## Everyday essentials, within reach
 

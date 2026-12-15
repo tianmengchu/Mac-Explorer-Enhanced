@@ -1,13 +1,14 @@
 <div align="center">
   <img src="design/icon-selected-mirrored.png" width="88" alt="Mac Explorer 图标">
-  <h1>Mac Explorer</h1>
+  <h1>Mac Explorer Enhanced</h1>
   <p><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.zh-TW.md">繁體中文</a> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
-  <h3>熟悉的操作，Mac 的体验。</h3>
+  <h3>基于开源项目 <a href="https://github.com/qixiaoyu27/Mac-Explorer">qixiaoyu27/Mac-Explorer</a> 的增强版</h3>
   <p>一款原生 macOS 文件管理器，让熟悉的 Windows 文件管理习惯，在 Mac 上继续。<br>从工作文档到生活照片，为每天与文件打交道的你而做。</p>
   <p>
-    <a href="#下载与安装"><strong>一键安装</strong></a> &nbsp;·&nbsp;
+    <a href="#来源与修改说明"><strong>来源与变更</strong></a> &nbsp;·&nbsp;
+    <a href="#从源码构建与安装">从源码构建</a> &nbsp;·&nbsp;
     <a href="#日常所需触手可及">功能一览</a> &nbsp;·&nbsp;
-    <a href="https://github.com/qixiaoyu27/Mac-Explorer/releases">更新记录</a>
+    <a href="https://github.com/qixiaoyu27/Mac-Explorer">上游原项目</a>
   </p>
   <p>
     <img src="https://img.shields.io/badge/platform-macOS%2013%2B-007ec6" alt="macOS 13+">
@@ -20,54 +21,29 @@
 
 <br>
 
-![Mac Explorer 界面预览](docs/images/explorer-light-0.1.53.png)
+## 来源与修改说明
 
-<p align="center"><sub>图示为早期版本，当前版本界面以实际应用为准。</sub></p>
+> **上游项目来源**：本项目基于 [@qixiaoyu27](https://github.com/qixiaoyu27) 开源的 **[Mac-Explorer](https://github.com/qixiaoyu27/Mac-Explorer)**（`v1.12.0`，AGPL-3.0 协议）进行二次开发与功能增强。遵循 [AGPL-3.0](LICENSE) 开源协议，本项目继续以 AGPL-3.0 开源发布并完整保留原作者版权声明。
 
-换到 Mac，有很多值得喜欢的新体验，也有一些早已顺手的习惯：沿着目录树找文件，复制一段路径直达目的地，在几个文件夹之间剪切、粘贴。Mac Explorer 希望把这些习惯接续下来，让你把注意力留给手头的事情。
+**主要改动与增强（2026-12-14 至 2026-12-15）：**
+- **双栏 / 分屏浏览模式**：支持视图菜单或快捷键（`⌘⌥2` / `⌃⇧D`）一键开关双栏、拖拽分割条并记住比例、`F6` 切换左右栏焦点、2pt 激活栏高亮、顶部工具栏与 `⌘W` 自动路由至当前激活栏，并支持双栏会话持久化。
+- **Spotlight 极速搜索与内容搜索**：本地目录优先调用 macOS Spotlight（`MDQuery`）加速搜索，新增「包含文件内容」筛选项，网络卷与临时目录自动回退递归遍历；搜索结果页纳入标签历史栈，后退/前进/切换标签不丢失搜索状态。
+- **完整会话恢复**：退出重启后完整恢复活动标签、各标签历史栈、选中项、滚动位置、搜索状态以及双栏布局。
+- **传输体验与安全冲突处理**：传输进度面板增加**暂停 / 继续**（支持大文件实时暂停）与**剩余时间预估（ETA）**；同名文件夹冲突新增**安全合并**（移动合并完成后空源目录移入回收站，完整支持 `⌘Z` 撤销）。
+- **属性窗口写入**：常规与权限页支持修改**隐藏、只读/锁定（兼容 `uchg` 与 `444` 权限）及八进制 POSIX 权限**，带身份校验、符号链接保护、读回验证与非法输入提示。
+- **默认体验调整**：`Backspace` 改为历史后退（`Alt+↑` 上一级），Forward `Delete`（`Fn+⌫` / `Del`）直接移到废纸篓；新增「桌面」启动位置并设为默认打开目录。
+- **工程瘦身与独立化**：切换独立 Bundle ID（`dev.tian.mac-explorer`），将 24 个内置测试文件从正式版二进制剥离（整包由 9.2 MB 缩减至 6.5 MB），清理历史 Electron 遗留目录，将 `BrowserController.swift` 按职责拆分为 5 个文件，并补齐全部新增文案的英文/繁体翻译。
 
-无论是整理一周的下载、挑选旅行照片，还是在多个项目之间切换，你都可以用熟悉的方式开始，再慢慢把视图、工具栏和快捷键调整成自己的样子。
+## 从源码构建与安装
 
-<table>
-  <tr>
-    <td align="center" width="112"><a href="https://llm.ching-jade.com/home"><img src="docs/images/qingyu-api-logo.png" width="72" alt="青玉 API"></a></td>
-    <td>
-      <strong>青玉 API</strong><br>
-      这是我自己的 AI API 中转站，不是接的赞助。市面主流大模型全覆盖，精品线路服务器。主打一个稳定便宜量大，欢迎和同行比价。不管是写代码、跑脚本，还是处理日常工作，想用就用不用心疼。<br>
-      <a href="https://llm.ching-jade.com/home"><strong>不管用不用，先点进来看看价格吧～</strong></a>
-    </td>
-  </tr>
-</table>
-
-## 下载与安装
-
-打开「终端」，执行：
+需要 macOS 13+、Xcode Command Line Tools 与 Python 3：
 
 ```sh
-mac_explorer_installer=$(curl -fsSL https://raw.githubusercontent.com/qixiaoyu27/Mac-Explorer/refs/heads/main/native/scripts/install-native.sh) && /bin/bash -c "$mac_explorer_installer" -- --install-and-open
+python3 -I native/scripts/build.py
+ditto "native/output/Mac Explorer.app" "/Applications/Mac Explorer.app"
 ```
 
-终端会提示 Mac Explorer 未经 Apple 公证。输入 `y` 并按回车，安装器会校验下载包，只移除本次安装的 Mac Explorer 的下载隔离标记，然后自动打开应用。已装同版本但打不开时，也可以运行这条命令重新安装。更新前请先退出应用，个人文件和偏好设置会保留。
-
-<sub>支持 macOS 13 及以上 · Apple Silicon（M 系列）。</sub>
-
-<details>
-<summary>也可以手动安装 DMG</summary>
-
-1. 前往 [下载页面](https://github.com/qixiaoyu27/Mac-Explorer/releases/latest)，选择 **DMG** 安装包。
-2. 打开 DMG，将 **Mac Explorer** 拖入 **Applications（应用程序）**。更新时请先退出旧版本。
-3. 打开应用。若 macOS 因未公证而阻止打开，请确认下载来源后，在「系统设置 → 隐私与安全性」中允许打开。
-
-</details>
-
-<details>
-<summary>从早期版本升级</summary>
-
-从早期 Electron 版升级时，运行上方命令即可。旧版应用内更新器无法自动完成此次迁移。
-
-个人文件不受影响。外观、快捷键和窗口会话等偏好需要重新设置；收藏夹可通过「设置 → 常规 → 从 Finder 导入收藏夹」重新导入。
-
-</details>
+<sub>支持 macOS 13 及以上 · Apple Silicon（M 系列）。上游原版安装包请前往 [qixiaoyu27/Mac-Explorer Releases](https://github.com/qixiaoyu27/Mac-Explorer/releases)。</sub>
 
 ## 日常所需，触手可及
 

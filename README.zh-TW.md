@@ -1,13 +1,14 @@
 <div align="center">
   <img src="design/icon-selected-mirrored.png" width="88" alt="Mac Explorer 圖示">
-  <h1>Mac Explorer</h1>
+  <h1>Mac Explorer Enhanced</h1>
   <p><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>繁體中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
-  <h3>熟悉的操作，Mac 的體驗。</h3>
+  <h3>基於開源專案 <a href="https://github.com/qixiaoyu27/Mac-Explorer">qixiaoyu27/Mac-Explorer</a> 的增強版</h3>
   <p>一款原生 macOS 檔案管理器，讓熟悉的 Windows 檔案管理習慣，在 Mac 上延續。<br>從工作文件到生活照片，為每天與檔案打交道的你而做。</p>
   <p>
-    <a href="#下載與安裝"><strong>一鍵安裝</strong></a> &nbsp;·&nbsp;
+    <a href="#來源與修改說明"><strong>來源與變更</strong></a> &nbsp;·&nbsp;
+    <a href="#從原始碼建置與安裝">從原始碼建置</a> &nbsp;·&nbsp;
     <a href="#日常所需觸手可及">功能一覽</a> &nbsp;·&nbsp;
-    <a href="https://github.com/qixiaoyu27/Mac-Explorer/releases">更新紀錄</a>
+    <a href="https://github.com/qixiaoyu27/Mac-Explorer">上游原專案</a>
   </p>
   <p>
     <img src="https://img.shields.io/badge/platform-macOS%2013%2B-007ec6" alt="macOS 13+">
@@ -20,54 +21,28 @@
 
 <br>
 
-![Mac Explorer 介面預覽](docs/images/explorer-light-0.1.53.png)
+## 來源與修改說明
 
-<p align="center"><sub>圖示為早期版本，目前版本介面以實際應用程式為準。</sub></p>
+> **上游專案來源**：本專案基於 [@qixiaoyu27](https://github.com/qixiaoyu27) 開源的 **[Mac-Explorer](https://github.com/qixiaoyu27/Mac-Explorer)**（`v1.12.0`，AGPL-3.0 授權）進行二次開發與功能增強。遵循 [AGPL-3.0](LICENSE) 開源授權，本專案繼續以 AGPL-3.0 開源釋出並完整保留原作者版權聲明。
 
-換到 Mac，有很多值得喜歡的新體驗，也有一些早已順手的習慣：沿著目錄樹找檔案，複製一段路徑直達目的地，在幾個資料夾之間剪下、貼上。Mac Explorer 希望把這些習慣延續下來，讓你把注意力留給手邊的事情。
+**主要改動與增強（2026-12-14 至 2026-12-15）：**
+- **雙欄分割瀏覽模式**：支援檢視選單或快速鍵（`⌘⌥2` / `⌃⇧D`）一鍵開關雙欄、拖曳分隔條並記住比例、`F6` 切換左右欄焦點、焦點高亮條與雙欄工作階段還原。
+- **Spotlight 極速搜尋與內容搜尋**：本機目錄優先透過 macOS Spotlight（`MDQuery`）加速搜尋，新增「包含檔案內容」篩選，並將搜尋頁納入分頁歷史堆疊。
+- **完整工作階段還原**：結束重啟後還原作用中分頁、各分頁歷史、選取項目、捲動位置與雙欄配置。
+- **傳輸暫停/預估時間與目錄合併**：傳輸面板新增暫停/繼續與剩餘時間預估（ETA）；同名資料夾支援安全合併並完整支援 `⌘Z` 復原。
+- **屬性寫入與預設習慣調整**：支援修改隱藏、唯讀/鎖定與八進位 POSIX 權限；`Backspace` 改為上一頁、Forward `Delete` 移至垃圾桶，預設啟動資料夾改為「桌面」。
+- **工程瘦身與獨立化**：切換獨立 Bundle ID（`dev.tian.mac-explorer`）、剝離 24 個內建測試檔出正式版（整包由 9.2 MB 降至 6.5 MB）、清理舊 Electron 遺留目錄並拆解 `BrowserController.swift`。
 
-無論是整理一週的下載、挑選旅行照片，還是在多個專案之間切換，你都可以用熟悉的方式開始，再慢慢把檢視、工具列和快速鍵調整成自己的樣子。
+## 從原始碼建置與安裝
 
-<table>
-  <tr>
-    <td align="center" width="112"><a href="https://llm.ching-jade.com/home"><img src="docs/images/qingyu-api-logo.png" width="72" alt="青玉 API"></a></td>
-    <td>
-      <strong>青玉 API</strong><br>
-      這是我們自己的 AI API 轉接站，主打便宜又能用得多，歡迎跟其他家比價。不管是寫程式、跑腳本，還是處理日常工作，想用就用，不用心疼。<br>
-      <a href="https://llm.ching-jade.com/home"><strong>用不用都可以先點進來看看價格～</strong></a>
-    </td>
-  </tr>
-</table>
-
-## 下載與安裝
-
-開啟「終端機」，執行：
+需要 macOS 13+、Xcode Command Line Tools 與 Python 3：
 
 ```sh
-mac_explorer_installer=$(curl -fsSL https://raw.githubusercontent.com/qixiaoyu27/Mac-Explorer/refs/heads/main/native/scripts/install-native.sh) && /bin/bash -c "$mac_explorer_installer" -- --install-and-open
+python3 -I native/scripts/build.py
+ditto "native/output/Mac Explorer.app" "/Applications/Mac Explorer.app"
 ```
 
-終端機會提示 Mac Explorer 未經 Apple 公證。輸入 `y` 並按下 Return，安裝程式會驗證下載套件，只移除本次安裝的 Mac Explorer 的下載隔離標記，然後自動開啟應用程式。已安裝相同版本但無法開啟時，也可以執行這條指令重新安裝。更新前請先結束應用程式，個人檔案和偏好設定會保留。
-
-<sub>支援 macOS 13 及以上 · Apple Silicon（M 系列）。</sub>
-
-<details>
-<summary>也可以手動安裝 DMG</summary>
-
-1. 前往 [下載頁面](https://github.com/qixiaoyu27/Mac-Explorer/releases/latest)，選擇 **DMG** 安裝套件。
-2. 開啟 DMG，將 **Mac Explorer** 拖入 **Applications（應用程式）**。更新時請先結束舊版本。
-3. 開啟應用程式。若 macOS 因未經公證而阻止開啟，請確認下載來源後，在「系統設定 → 隱私權與安全性」中允許開啟。
-
-</details>
-
-<details>
-<summary>從早期版本升級</summary>
-
-從早期 Electron 版升級時，執行上方指令即可。舊版應用程式內的更新器無法自動完成此次遷移。
-
-個人檔案不受影響。外觀、快速鍵和視窗工作階段等偏好需要重新設定；喜好項目可透過「設定 → 一般 → 從 Finder 匯入喜好項目」重新匯入。
-
-</details>
+<sub>支援 macOS 13 及以上 · Apple Silicon（M 系列）。上游原版安裝套件請前往 [qixiaoyu27/Mac-Explorer Releases](https://github.com/qixiaoyu27/Mac-Explorer/releases)。</sub>
 
 ## 日常所需，觸手可及
 
