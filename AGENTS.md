@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+> **Multi-model handoff & current status**: Read [`HANDOFF.md`](HANDOFF.md) first for the latest project progress, user-approved scope, architecture map, known pitfalls, and sync log. Note that the legacy Electron codebase mentioned below has been removed; this repository is now pure Swift/AppKit under `native/`.
+
 ## Branch Layout
 
 `main` maintains the Swift/AppKit application in `native/`. `electron` preserves the Electron implementation. For native builds and checks, follow `native/README.md`: use `python3 -I native/scripts/build.py`, `python3 -I native/scripts/check-core.py`, and `python3 -I native/scripts/smoke.py --validation`. Native outputs in `native/output/` and `native/.build/` are generated and must remain untracked. The Electron directories below remain as legacy code and shared build resources; do not remove them without checking native build dependencies.
